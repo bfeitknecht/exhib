@@ -429,8 +429,9 @@ img.lq {
   margin-inline: auto;
   object-fit: contain;
 }
-/* The box has the video's own ratio (from its poster) and no fill, so a
-   portrait or square video never shows bars. */
+/* The box has the converted video's own ratio. Keep it explicit before
+   video metadata loads, so a wide clip is never letterboxed by a stale
+   source-rotation tag on its poster. */
 .viewer-image video {
   aspect-ratio: var(--image-ratio);
   background: transparent;
