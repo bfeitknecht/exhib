@@ -8,12 +8,36 @@
   {{- $isVideo := eq $item.Params.kind "video" -}}
   {{- $poster := false -}}
   {{- if $isVideo -}}{{- $poster = $page.Resources.GetMatch $item.Params.poster -}}{{- end -}}
-  {{- /* Videos take the ratio of their poster: ffmpeg extracts the poster in
-         display orientation (rotation applied), so portrait clips stay
-         portrait. 16:9 only if a video has no poster. */ -}}
+  {{- /* Videos carry the aspect ratio of the converted WebM. Older bundles
+         have no ratio yet: use their recorded resolution, then the poster.
+         The poster is last because old posters may carry a phone rotation
+         tag even though their pixels were already rotated upright. */ -}}
   {{- $ratio := "1.7777778" -}}
-  {{- if not $isVideo -}}{{- $ratio = partial "media/image-ratio.html" $item -}}
-  {{- else if $poster -}}{{- $ratio = partial "media/image-ratio.html" $poster -}}{{- end -}}
+  {{- if not $isVideo -}}
+    {{- $ratio = partial "media/image-ratio.html" $item -}}
+  {{- else -}}
+    {{- $hasRatio := false -}}
+    {{- with $item.Params.ratio -}}
+      {{- $ratio = . -}}
+      {{- $hasRatio = true -}}
+    {{- end -}}
+    {{- if not $hasRatio -}}
+      {{- with $item.Params.resolution -}}
+        {{- $dimensions := split . "×" -}}
+        {{- if eq (len $dimensions) 2 -}}
+          {{- $width := float (index $dimensions 0) -}}
+          {{- $height := float (index $dimensions 1) -}}
+          {{- if and (gt $width 0) (gt $height 0) -}}
+            {{- $ratio = div $width $height -}}
+            {{- $hasRatio = true -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and (not $hasRatio) $poster -}}
+      {{- $ratio = partial "media/image-ratio.html" $poster -}}
+    {{- end -}}
+  {{- end -}}
   {{- $out = $out | append (dict "index" $index "id" (printf "photo-%02d" (add $index 1)) "item" $item "kind" $item.Params.kind "title" $item.Title "isVideo" $isVideo "ratio" $ratio "poster" $poster) -}}
 {{- end -}}
 {{- return $out -}}
