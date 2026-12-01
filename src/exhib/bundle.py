@@ -15,6 +15,7 @@ from .media import (
     parse_edit,
     probe_video,
     run,
+    video_aspect_ratio,
 )
 from .paths import APP, CONTENT, DATA, DRAFTS, ORIGINALS, PUBLIC, RESOURCES, TRASH
 from .rules import (
@@ -130,6 +131,7 @@ def build_front_matter(
             "resolution",
             "framerate",
             "duration",
+            "ratio",
             "caption",
             "date",
             "poster",
@@ -272,6 +274,10 @@ def write_media_bundle(package: Path, manifest: dict, bundle_dir: Path) -> None:
                     "kind": "video",
                     "poster": poster.name,
                     "format": "WebM · VP9",
+                    # The source dimensions can be storage-oriented (phone
+                    # rotation metadata). Use the served WebM dimensions for
+                    # layout so a wide clip cannot be put in a portrait box.
+                    "ratio": video_aspect_ratio(output),
                     **probe_video(source),
                 }
             )

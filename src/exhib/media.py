@@ -162,6 +162,19 @@ def image_size(path: Path) -> tuple[int, int]:
     return int(width), int(height)
 
 
+def video_aspect_ratio(path: Path) -> str:
+    """Return the encoded video's pixel aspect as a CSS-friendly number.
+
+    This is read from the converted WebM, rather than inferred from the
+    upload. FFmpeg applies a phone video's display rotation while converting,
+    so the output dimensions are the only reliable dimensions for the page.
+    """
+    width, height = image_size(path)
+    if width < 1 or height < 1:
+        raise ValueError(f"video has invalid dimensions: {path}")
+    return f"{width / height:.9f}".rstrip("0").rstrip(".")
+
+
 def decode_upright(source: Path, decoded: Path) -> None:
     """Decode to a PNG whose pixels are upright (EXIF orientation applied)."""
     if source.suffix.lower() in {".heic", ".heif"}:
@@ -366,15 +379,21 @@ def convert_video(source: Path, destination: Path) -> tuple[Path, Path]:
             str(output),
         ]
     )
-    # Poster: the frame at 1 s. A clip of 1 s or less has no frame there;
-    # ffmpeg then writes nothing but still exits 0. Fall back to frame 0.
+    # Extract the poster from the converted WebM, not the upload. The
+    # conversion applies a phone video's display rotation, so doing this from
+    # the source can produce a poster whose dimensions disagree with the
+    # actual video. A mismatched poster makes the browser letterbox a wide
+    # video inside a portrait <video> box. The converted file also gives the
+    # poster exactly the same pixel aspect ratio as the file we serve.
+    # A clip of 1 s or less has no frame there; ffmpeg then writes nothing but
+    # still exits 0. Fall back to frame 0.
     grab = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
     try:
-        run([*grab, "-ss", "1", "-i", str(source), "-frames:v", "1", str(poster_png)])
+        run([*grab, "-ss", "1", "-i", str(output), "-frames:v", "1", str(poster_png)])
     except subprocess.CalledProcessError:
         pass
     if not poster_png.is_file() or poster_png.stat().st_size == 0:
-        run([*grab, "-i", str(source), "-frames:v", "1", str(poster_png)])
+        run([*grab, "-i", str(output), "-frames:v", "1", str(poster_png)])
     run(
         [
             "cwebp",
@@ -390,6 +409,10 @@ def convert_video(source: Path, destination: Path) -> tuple[Path, Path]:
     )
     poster_png.unlink(missing_ok=True)
     copy_metadata(source, poster)
+    # The frame above is already upright. Do not copy a source rotation tag
+    # onto it: Hugo and browsers would rotate the pixels a second time and
+    # report/use the wrong aspect ratio.
+    run(["exiftool", "-q", "-m", "-overwrite_original", "-Orientation#=1", str(poster)])
     return output, poster
 
 
