@@ -1176,7 +1176,7 @@ $("publish").onclick = async () => {
   await loadFolders();
   open("");
   $("status").textContent = "";
-  $("flash").textContent = `${data.queued} is publishing. Photos take a while (many of them: an hour or more); the list below counts them.`;
+  $("flash").textContent = `${data.queued} is publishing. Only new and changed files convert; the list below counts them.`;
   $("flash").hidden = false;
 };
 $("discard").onclick = async () => {
