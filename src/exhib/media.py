@@ -325,6 +325,26 @@ def video_pixel_format(source: Path) -> str:
     return "yuv420p10le" if "10le" in out else "yuv420p"
 
 
+def audio_map(source: Path) -> list[str]:
+    """Map the first audio track that ffmpeg can decode, if there is one.
+
+    Phone clips carry audio tracks with no decoder. Since the iPhone 16 the
+    first one can be Apple's spatial sound (apac), with the stereo AAC after
+    it. Mapping such a track fails the conversion.
+    """
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a"]
+        + ["-show_entries", "stream=index,codec_name", "-of", "json", str(source)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    for stream in json.loads(out).get("streams", []):
+        if stream.get("codec_name", "unknown") not in {"unknown", "none"}:
+            return ["-map", f"0:{stream['index']}"]
+    return []
+
+
 def convert_video(source: Path, destination: Path) -> tuple[Path, Path]:
     output = destination / (source.stem + ".webm")
     poster_png = destination / (source.stem + "-poster.png")
@@ -346,11 +366,7 @@ def convert_video(source: Path, destination: Path) -> tuple[Path, Path]:
             str(source),
             "-map",
             "0:v:0",
-            # Only the first audio track. Phone clips carry extra audio-typed
-            # streams with no decoder (Apple metadata); 0:a? maps those too
-            # and the conversion fails. The first track is the real sound.
-            "-map",
-            "0:a:0?",
+            *audio_map(source),
             "-map_metadata",
             "0",
             "-vf",
