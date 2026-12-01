@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import filecmp
 import gzip
 import os
 import shutil
 import time
 import tomllib
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
@@ -32,7 +34,7 @@ from .rules import (
     natural_key,
     toml_string,
 )
-from .variants import make_variants
+from .variants import VARIANT, digest, make_variants
 
 
 def safe_relative(root: Path, value: str) -> Path:
@@ -258,23 +260,21 @@ def worker_count() -> int:
 
 
 def convert_all(
-    sources: list[Path],
+    sources: dict[int, Path],
     convert: Callable[[int], tuple[Path, ...]],
     progress: Path,
 ) -> dict[int, tuple[Path, ...]]:
-    """Run ``convert`` for every source index. Images run in parallel.
+    """Run ``convert`` for every source, by its index. Images run in parallel.
 
     Videos (ffmpeg has its own threads) and very large images (memory) run
     one at a time afterwards. The first error stops the rest.
     """
-    images = [p for p in sources if p.suffix.lower() in IMAGE_EXTS]
+    images = [p for p in sources.values() if p.suffix.lower() in IMAGE_EXTS]
     sizes = megapixels(images)
     small = [
-        i
-        for i, p in enumerate(sources)
-        if sizes.get(p, PARALLEL_MPX + 1) <= PARALLEL_MPX
+        i for i, p in sources.items() if sizes.get(p, PARALLEL_MPX + 1) <= PARALLEL_MPX
     ]
-    alone = [i for i in range(len(sources)) if i not in set(small)]
+    alone = [i for i in sources if i not in set(small)]
     total = len(sources)
     results: dict[int, tuple[Path, ...]] = {}
     started = time.monotonic()
@@ -288,6 +288,8 @@ def convert_all(
             flush=True,
         )
 
+    if not sources:
+        return results
     progress.write_text(f"0/{total}")
     workers = worker_count()
     print(f"Converting {total} files, {workers} at once", flush=True)
@@ -304,7 +306,71 @@ def convert_all(
     return results
 
 
-def write_media_bundle(package: Path, manifest: dict, bundle_dir: Path) -> None:
+def output_names(source: Path) -> list[str]:
+    """The files a source becomes. Image masters (and posters) come last."""
+    if source.suffix.lower() in VIDEO_EXTS:
+        return [source.stem + ".webm", source.stem + "-poster.webp"]
+    return [source.stem + ".webp"]
+
+
+class Published:
+    """The published version of an item: its original and its bundle.
+
+    A file that did not change (same bytes, same rotate and crop) does not
+    convert again: the new bundle links the published output.
+    """
+
+    def __init__(self, original: Path, bundle: Path) -> None:
+        self.original, self.bundle = original, bundle
+        self.edits: dict[str, tuple] = {}
+        self.copies: dict[str, list[Path]] = {}
+        try:
+            manifest = read_manifest(original)
+            media = manifest.get("media") or collect_media(original)
+            edits = {str(e["file"]): parse_edit(e) for e in media}
+        except OSError, ValueError, KeyError, TypeError:
+            return  # Unreadable: convert everything.
+        # Items published long ago can hold two sources of one stem. Whose
+        # output survived is unknown, so neither counts.
+        owners = Counter(n for f in edits for n in output_names(Path(f)))
+        for file, edit in edits.items():
+            if all(owners[n] == 1 for n in output_names(Path(file))):
+                self.edits[file] = edit
+        for path in bundle.iterdir() if bundle.is_dir() else []:
+            if match := VARIANT.search(path.name):
+                master = path.name[: match.start()] + ".webp"
+                self.copies.setdefault(master, []).append(path)
+
+    def reuse(
+        self, file: str, source: Path, edit: tuple, target: Path
+    ) -> tuple[Path, ...] | None:
+        """Link the published output of ``source`` into ``target``, or None."""
+        if self.edits.get(file) != edit:
+            return None
+        old = self.original / file
+        if not old.is_file() or not (
+            os.path.samefile(old, source) or filecmp.cmp(old, source, shallow=False)
+        ):
+            return None
+        masters = [self.bundle / name for name in output_names(source)]
+        if not all(m.is_file() and m.stat().st_size for m in masters):
+            return None
+        image = masters[-1]
+        mark = f".{digest(image)}.w"
+        copies = [c for c in self.copies.get(image.name, []) if mark in c.name]
+        for path in [*masters, *copies]:
+            link_or_copy(str(path), str(target / path.name))
+        if not copies:
+            make_variants(target / image.name)
+        return tuple(target / m.name for m in masters)
+
+
+def write_media_bundle(
+    package: Path,
+    manifest: dict,
+    bundle_dir: Path,
+    published: Published | None = None,
+) -> None:
     kind = manifest["kind"]
     media = manifest.get("media")
     if media is None:
@@ -333,10 +399,7 @@ def write_media_bundle(package: Path, manifest: dict, bundle_dir: Path) -> None:
             raise ValueError(f"rotate and crop apply to images only: {entry['file']}")
         # The output is named after the stem. Two sources with one stem would
         # overwrite each other, and corrupt each other when run in parallel.
-        names = [source.stem + ".webp"]
-        if ext in VIDEO_EXTS:
-            names = [source.stem + ".webm", source.stem + "-poster.webp"]
-        for name in names:
+        for name in output_names(source):
             if name in outputs:
                 raise ValueError(
                     f"{outputs[name]} and {entry['file']} both become {name}: rename one"
@@ -357,7 +420,17 @@ def write_media_bundle(package: Path, manifest: dict, bundle_dir: Path) -> None:
         make_variants(image)
         return made
 
-    results = convert_all(sources, convert, progress=package / PROGRESS)
+    results: dict[int, tuple[Path, ...]] = {}
+    if published is not None:
+        for index, entry in enumerate(media):
+            made = published.reuse(
+                str(entry["file"]), sources[index], edits[index], converted
+            )
+            if made:
+                results[index] = made
+        print(f"{len(results)} of {len(media)} files did not change", flush=True)
+    todo = {i: s for i, s in enumerate(sources) if i not in results}
+    results |= convert_all(todo, convert, progress=package / PROGRESS)
 
     rows: list[dict] = []
     source_to_output: dict[str, str] = {}
@@ -463,7 +536,12 @@ def publish_bundle(package: Path) -> None:
         if kind == "writing":
             write_writing(package, manifest, staging)
         else:
-            write_media_bundle(package, manifest, staging)
+            published = (
+                Published(ORIGINALS / replace / slug, old_bundle)
+                if replace and old_bundle
+                else None
+            )
+            write_media_bundle(package, manifest, staging, published)
         shutil.copytree(
             package,
             original_pending,
