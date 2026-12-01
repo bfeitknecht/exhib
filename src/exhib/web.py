@@ -32,11 +32,13 @@ import subprocess
 import sys
 import threading
 import tomllib
+import uuid
 from http import HTTPStatus
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
+from .bundle import PROGRESS
 from .editor import manifest
 from .editor.server import PAGE, Handler
 from .media import decode_upright
@@ -50,6 +52,7 @@ MAX_FILE = int(os.environ.get("UPLOAD_MAX_FILE_BYTES", str(8 * 1024**3)))
 PREFIX = "/upload"
 PREVIEWS = DATA / ".previews"
 CHUNK = 1024 * 1024
+UPLOAD_STALL = 120  # seconds without a byte before an upload is given up
 KINDS = manifest.KINDS
 # Previews run ffmpeg. A grid asks for 30 at once; two at a time keeps the Pi usable.
 PREVIEW_SLOTS = threading.BoundedSemaphore(2)
@@ -128,6 +131,14 @@ def draft_thumb(folder: Path) -> str | None:
     return f"media/{folder.name}/{quote(pick.name)}" if pick else None
 
 
+def publish_progress(slug: str) -> str:
+    """ "23/67" while the processor converts this item, else ""."""
+    try:
+        return (INCOMING / slug / PROGRESS).read_text().strip()
+    except OSError:
+        return ""
+
+
 def list_items() -> list[dict]:
     names: set[str] = {p.name for p in visible_dirs(DRAFTS)}
     for kind in KINDS:
@@ -139,7 +150,7 @@ def list_items() -> list[dict]:
         draft = DRAFTS / name
         kind = published_kind(name)
         if name in queued:
-            status = "publishing…"
+            status = f"publishing… {publish_progress(name)}".rstrip()
         elif draft.is_dir():
             status = (
                 "draft · last publish failed"
@@ -305,10 +316,13 @@ class WebHandler(Handler):
         """An upright JPEG, at most 1600 px: what the processor decodes, smaller.
 
         The editor crops and rotates on this picture, so it must be upright
-        like the processor's input (decode_upright). Cached by file identity.
+        like the processor's input (decode_upright). Cached by file
+        identity; v2: previews made before were turned twice.
         """
         stat = source.stat()
-        target = PREVIEWS / slug / f"{source.name}.{stat.st_ino}-{stat.st_mtime_ns}.jpg"
+        target = (
+            PREVIEWS / slug / f"{source.name}.v2.{stat.st_ino}-{stat.st_mtime_ns}.jpg"
+        )
         if target.is_file():
             return target
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -510,18 +524,30 @@ class WebHandler(Handler):
             )
             return
         target = folder / name
+        self.connection.settimeout(UPLOAD_STALL)
         if target.exists():
+            # Read the body first. An answer before its end resets the
+            # connection, and the page sees a network error, not this one.
+            while length > 0 and (chunk := self.rfile.read1(min(CHUNK, length))):
+                length -= len(chunk)
             self.error(HTTPStatus.CONFLICT, f"{name} is already in this item")
             return
-        partial = folder / f".{name}.part"
-        with partial.open("wb") as out:
-            left = length
-            while left > 0:
-                chunk = self.rfile.read(min(CHUNK, left))
-                if not chunk:
-                    break
-                out.write(chunk)
-                left -= len(chunk)
+        # A name of its own: the page retries a stalled upload while the dead
+        # connection may still hold its half-written file.
+        partial = folder / f".{name}.{uuid.uuid4().hex}.part"
+        left = length
+        try:
+            with partial.open("wb") as out:
+                while left > 0:
+                    chunk = self.rfile.read1(min(CHUNK, left))
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    left -= len(chunk)
+        except OSError:  # stalled or reset connection, or a full disk
+            partial.unlink(missing_ok=True)
+            self.close_connection = True
+            raise
         if left:
             partial.unlink(missing_ok=True)
             self.error(HTTPStatus.BAD_REQUEST, "upload interrupted")

@@ -7,6 +7,7 @@ In the image (the container runs ``exhib serve``):
 - ``exhib rebuild``   rebuild the public site once.
 - ``exhib variants``  make the missing small copies of every image, then rebuild.
 - ``exhib metadata``  bring published images to the kept metadata, then rebuild.
+- ``exhib upright``   turn published images with a rotation tag upright, then rebuild.
 - ``exhib web``       the gallery editor on the PVC (``/upload``).
 
 On the owner's machine:
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 import sys
 
-USAGE = "usage: exhib {serve|watch|rebuild|variants|metadata|web|edit} [args]"
+USAGE = "usage: exhib {serve|watch|rebuild|variants|metadata|upright|web|edit} [args]"
 
 
 def main() -> int:
@@ -35,6 +36,8 @@ def main() -> int:
         from .watch import variants as run
     elif command == "metadata" and not args:
         from .watch import metadata as run
+    elif command == "upright" and not args:
+        from .watch import upright as run
     elif command == "web" and not args:
         from .web import main as run
     elif command == "edit":

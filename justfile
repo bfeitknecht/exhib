@@ -97,6 +97,10 @@ variants:
 metadata:
     kubectl -n exhib exec deploy/exhib -- exhib metadata
 
+# Turn published images with a rotation tag upright (small copies lay sideways), then rebuild. Safe to re-run.
+upright:
+    kubectl -n exhib exec deploy/exhib -- exhib upright
+
 # Preview the site locally with the repo content.
 serve:
     hugo server --bind 0.0.0.0 --port 4173
