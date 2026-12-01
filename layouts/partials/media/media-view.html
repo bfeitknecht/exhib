@@ -8,11 +8,13 @@
   {{- $isVideo := eq $item.Params.kind "video" -}}
   {{- $poster := false -}}
   {{- if $isVideo -}}{{- $poster = $page.Resources.GetMatch $item.Params.poster -}}{{- end -}}
-  {{- /* Videos take the ratio of their poster: ffmpeg extracts the poster in
-         display orientation (rotation applied), so portrait clips stay
-         portrait. 16:9 only if a video has no poster. */ -}}
-  {{- $ratio := "1.7777778" -}}
+  {{- /* Videos carry the aspect ratio of the converted WebM. Older bundles
+         have no ratio: use their poster, which is upright. Never use the
+         recorded resolution: it is the source's, before the phone's rotation,
+         so a portrait clip reads 1920×1080. 16:9 only without a poster. */ -}}
+  {{- $ratio := 1.7777778 -}}
   {{- if not $isVideo -}}{{- $ratio = partial "media/image-ratio.html" $item -}}
+  {{- else if $item.Params.ratio -}}{{- $ratio = float $item.Params.ratio -}}
   {{- else if $poster -}}{{- $ratio = partial "media/image-ratio.html" $poster -}}{{- end -}}
   {{- $out = $out | append (dict "index" $index "id" (printf "photo-%02d" (add $index 1)) "item" $item "kind" $item.Params.kind "title" $item.Title "isVideo" $isVideo "ratio" $ratio "poster" $poster) -}}
 {{- end -}}
