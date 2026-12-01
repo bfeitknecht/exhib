@@ -388,11 +388,12 @@ Upload path, step by step:
 4. **Write the bundle** in `/data/content/<section>/<slug>/`:
     - Writing (`write_writing`): checks the one `.md` body, then writes `index.md` = front matter from the manifest + body.
     - Collection or piece (`write_media_bundle`): converts each file (`exhib/media.py`) into a scratch dir `.converted/`, then writes `_index.md` (collection) or `index.md` (piece).
-        - Images: `cwebp -lossless -exact` to WebP. HEIC/HEIF decode first with `heif-convert`; AVIF via `ffmpeg`. Then `exhib/metadata.py` replaces all metadata with the kept set from the source (camera, lens, exposure, flash, dates, GPS, orientation, ICC profile) and adds XMP City and Country from the GPS (`exhib/places.py`, offline GeoNames table).
-        - Video: `ffmpeg` to WebM. Quality-targeted VP9 (`-crf 32 -b:v 0 -deadline good -cpu-used 4 -row-mt 1`): camera footage defeats lossless compression, and a 10 MB clip became 550 MB. The long side is capped at 1920 px (never upscaled; current phone clips are 1080p, so nothing is scaled). 10-bit HLG sources stay 10-bit VP9, so HDR clips keep their look; 8-bit sources become `yuv420p`. Only the first audio track is mapped: phone clips carry extra audio-typed streams with no decoder (Apple metadata). Opus 128k audio, metadata kept. Poster: frame at 1 s (falls back to frame 0), to lossless WebP, metadata copied.
-        - Small copies (`exhib/variants.py`): after conversion, each image gets lossy WebP copies (480/960/1920/2880 px, q80) and a 24 px blur, named `<stem>.<hash>.w<width>.webp`. Templates link the copies; Hugo resizes nothing at build time. One image at a time, so memory stays low.
-        - Video facts: `ffprobe` (JSON) for resolution, frame rate, duration, capture date (`com.apple.quicktime.creationdate`, else `creation_time`). Falls back to parsing the `ffmpeg -i` banner. Format is fixed `WebM · VP9`.
-5. **Front matter** (`build_front_matter`). TOML `+++` block: `title`, `date` (UTC offset), optional `description`, `tags`, `thumbnail` (mapped to the converted file; a video maps to its poster), `thumbnail_focus`. Media bundles get one `[[resources]]` per output file with `params.position` and `params.kind`. Videos also get `format`, `resolution`, `framerate`, `duration`, `poster`. Each poster is its own resource with `role = "poster"`, so templates hide it from the grid.
+        - Images: `cwebp -lossless -exact -m 4 -q 50` to WebP (the pixels are exact at any effort; this one is faster than `-m 6` and not larger). HEIC/HEIF decode first with `heif-convert`; AVIF via `ffmpeg`. Then `exhib/metadata.py` replaces all metadata with the kept set from the source (camera, lens, exposure, flash, dates, GPS, orientation, ICC profile) and adds XMP City and Country from the GPS (`exhib/places.py`, offline GeoNames table).
+        - Video: `ffmpeg` to WebM. Quality-targeted VP9 (`-crf 32 -b:v 0 -deadline good -cpu-used 4 -row-mt 1`): camera footage defeats lossless compression, and a 10 MB clip became 550 MB. The long side is capped at 1920 px (never upscaled; current phone clips are 1080p, so nothing is scaled). 10-bit HLG sources stay 10-bit VP9, so HDR clips keep their look; 8-bit sources become `yuv420p`. Only the first audio track is mapped: phone clips carry extra audio-typed streams with no decoder (Apple metadata). Opus 128k audio, metadata kept. Poster: frame at 1 s (falls back to frame 0) from the converted WebM, to lossless WebP, with its orientation reset so its dimensions match the served pixels.
+        - Small copies (`exhib/variants.py`): after conversion, each image gets lossy WebP copies (480/960/1920/2880 px, q80) and a 24 px blur, named `<stem>.<hash>.w<width>.webp`. Templates link the copies; Hugo resizes nothing at build time.
+        - Order: images run in parallel, one per CPU of the pod limit and one per GiB of its memory limit (1 GiB stays free); 2 CPU and 3 GiB give two. `EXHIB_WORKERS` overrides. Videos, and images above 36 Mpx, run one at a time afterwards. The log prints `[23/67] name (seconds)`, the web editor's list shows `publishing… 23/67`. Two files with the same stem (`a.jpg` and `a.png`) are refused: both would become `a.webp`.
+        - Video facts: `ffprobe` (JSON) for resolution, frame rate, duration, capture date (`com.apple.quicktime.creationdate`, else `creation_time`). Falls back to parsing the `ffmpeg -i` banner. The converted WebM dimensions also provide the stored aspect ratio. Format is fixed `WebM · VP9`.
+5. **Front matter** (`build_front_matter`). TOML `+++` block: `title`, `date` (UTC offset), optional `description`, `tags`, `thumbnail` (mapped to the converted file; a video maps to its poster), `thumbnail_focus`. Media bundles get one `[[resources]]` per output file with `params.position` and `params.kind`. Videos also get `format`, `resolution`, `framerate`, `duration`, `ratio`, `poster`. Each poster is its own resource with `role = "poster"`, so templates hide it from the grid.
 6. **Keep original.** Copies the upload folder to `/data/originals/<kind>/.<slug>.pending`.
 7. **Build** (`build_and_publish`). `hugo --source /app --contentDir /data/content --destination /data/.public-next --minify`. Templates come from the image; content from the PVC. Hugo reads EXIF from the WebP files at build time for the metadata list and ordering.
 8. **Swap.** Renames `public` to `.public-previous`, `.public-next` to `public`, deletes the old one. SWS never serves a half-written site. On a failed rename it restores the old one.
@@ -428,6 +429,7 @@ format = "WebM · VP9"
 resolution = "1920×1080"
 framerate = "30 fps"
 duration = "12 s"
+ratio = "1.777777778"
 poster = "IMG_4003-poster.webp"
 
 [[resources]]
@@ -467,6 +469,7 @@ Python is 3.15, managed by uv. One uv project at the repo root: the package `exh
 | `exhib rebuild`  | image        | rebuild the site once (`just rebuild`)                 |
 | `exhib variants` | image        | missing small copies, then rebuild (`just variants`)   |
 | `exhib metadata` | image        | published images to the kept metadata (`just metadata`) |
+| `exhib upright` | image | published images with a rotation tag turned upright; lists edited ones to check (`just upright`) |
 | `exhib web`      | image        | the gallery editor on the PVC (`/upload`)              |
 | `exhib edit`     | your machine | the manifest editor on `uploads/` (`just manifest`)    |
 

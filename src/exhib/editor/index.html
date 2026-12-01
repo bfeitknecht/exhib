@@ -1088,30 +1088,63 @@ async function reloadState() {
   version++; detailKey = null; cardKey = null;
   renderWeb(); render();
 }
-function upload(file) {
+const UPLOADS = 3; // files sent at once
+const STALL = 60000; // no progress for this long: give up and retry
+const RETRIES = 2; // after a stall or a network error
+function upload(file, item) {
   const li = document.createElement("li");
   li.innerHTML = `<span></span><span class="muted"></span><span class="bar"><i></i></span>`;
+  const note = li.children[1], bar = li.querySelector("i");
+  const size = (file.size / 1048576).toFixed(1) + " MB";
   li.children[0].textContent = file.name;
-  li.children[1].textContent = (file.size / 1048576).toFixed(1) + " MB";
   $("uploads").append(li);
-  return new Promise((ok, fail) => {
+  note.textContent = size + " · waiting";
+  const once = () => new Promise((ok, fail) => {
     const x = new XMLHttpRequest();
-    x.open("PUT", `api/file?f=${encodeURIComponent(slug)}&name=${encodeURIComponent(file.name)}`);
-    x.upload.onprogress = (e) => { if (e.lengthComputable) li.querySelector("i").style.width = (100 * e.loaded / e.total) + "%"; };
+    let timer;
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => x.abort(), STALL); };
+    x.open("PUT", `api/file?f=${encodeURIComponent(item)}&name=${encodeURIComponent(file.name)}`);
+    x.upload.onprogress = (e) => { alive(); if (e.lengthComputable) bar.style.width = (100 * e.loaded / e.total) + "%"; };
     x.onload = () => {
-      if (x.status < 300) { li.remove(); ok(); return; }
-      li.children[1].textContent = (JSON.parse(x.responseText || "{}").error) || x.statusText;
-      li.children[1].className = "bad";
-      fail();
+      if (x.status < 300) { ok(); return; }
+      let error = x.statusText;
+      try { error = JSON.parse(x.responseText).error || error; } catch {}
+      fail({ error: error || `error ${x.status}`, status: x.status });
     };
-    x.onerror = () => { li.children[1].textContent = "network error"; li.children[1].className = "bad"; fail(); };
+    x.onerror = () => fail({ error: "network error", retry: true });
+    x.onabort = () => fail({ error: "stalled", retry: true });
+    x.onloadend = () => clearTimeout(timer);
+    note.textContent = size;
+    alive();
     x.send(file);
   });
+  return async () => {
+    for (let attempt = 0; ; attempt++) {
+      try { await once(); li.remove(); return; }
+      catch (e) {
+        // A retry finds the file in place: the first answer was lost.
+        if (attempt && e.status === 409) { li.remove(); return; }
+        if (e.retry && attempt < RETRIES) {
+          note.textContent = `${e.error}, trying again`;
+          bar.style.width = "0";
+          await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+          continue;
+        }
+        note.textContent = e.error; note.className = "bad";
+        return;
+      }
+    }
+  };
 }
 async function addFiles(list) {
-  const files = [...list];
-  for (const f of files) { try { await upload(f); } catch {} }
-  if (files.length) { markDirty(); await reloadState(); }
+  const item = slug; // stays the target if another item is opened meanwhile
+  const queue = [...list].map((f) => upload(f, item));
+  if (!queue.length) return;
+  const worker = async () => { for (let send; (send = queue.shift()); ) await send(); };
+  await Promise.all(Array.from({ length: UPLOADS }, worker));
+  if (slug !== item) return;
+  markDirty();
+  await reloadState();
 }
 $("drop").addEventListener("click", () => $("files").click());
 $("files").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
@@ -1143,7 +1176,7 @@ $("publish").onclick = async () => {
   await loadFolders();
   open("");
   $("status").textContent = "";
-  $("flash").textContent = `${data.queued} is publishing. The site shows it in about a minute; the list below follows.`;
+  $("flash").textContent = `${data.queued} is publishing. Photos take a while (many of them: an hour or more); the list below counts them.`;
   $("flash").hidden = false;
 };
 $("discard").onclick = async () => {

@@ -5,16 +5,21 @@ from __future__ import annotations
 import gzip
 import os
 import shutil
+import time
 import tomllib
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
 
 from .media import (
     convert_image,
     convert_video,
+    megapixels,
     parse_edit,
     probe_video,
     run,
+    video_aspect_ratio,
 )
 from .paths import APP, CONTENT, DATA, DRAFTS, ORIGINALS, PUBLIC, RESOURCES, TRASH
 from .rules import (
@@ -130,6 +135,7 @@ def build_front_matter(
             "resolution",
             "framerate",
             "duration",
+            "ratio",
             "caption",
             "date",
             "poster",
@@ -221,6 +227,83 @@ def write_writing(package: Path, manifest: dict, bundle_dir: Path) -> None:
     (bundle_dir / "index.md").write_text(page, encoding="utf-8")
 
 
+# cwebp needs up to 0.8 GB for 35 Mpx (docs/manual.md 6.1). Larger images, and
+# images of unknown size, run alone.
+PARALLEL_MPX = 36
+CGROUP = Path("/sys/fs/cgroup")
+
+
+def cgroup_limit(name: str) -> list[str]:
+    try:
+        return (CGROUP / name).read_text().split()
+    except OSError:
+        return ["max"]
+
+
+def worker_count() -> int:
+    """Images converted at once: one per CPU of the pod limit, 1 GiB each.
+
+    1 GiB of the limit stays free. EXHIB_WORKERS overrides.
+    """
+    if override := os.environ.get("EXHIB_WORKERS"):
+        return max(1, int(override))
+    workers = os.process_cpu_count() or 1
+    cpu = cgroup_limit("cpu.max")
+    if cpu[0] != "max":
+        workers = min(workers, int(cpu[0]) // int(cpu[1]))
+    memory = cgroup_limit("memory.max")
+    if memory[0] != "max":
+        workers = min(workers, int(memory[0]) // 1024**3 - 1)
+    return max(1, workers)
+
+
+def convert_all(
+    sources: list[Path],
+    convert: Callable[[int], tuple[Path, ...]],
+    progress: Path,
+) -> dict[int, tuple[Path, ...]]:
+    """Run ``convert`` for every source index. Images run in parallel.
+
+    Videos (ffmpeg has its own threads) and very large images (memory) run
+    one at a time afterwards. The first error stops the rest.
+    """
+    images = [p for p in sources if p.suffix.lower() in IMAGE_EXTS]
+    sizes = megapixels(images)
+    small = [
+        i
+        for i, p in enumerate(sources)
+        if sizes.get(p, PARALLEL_MPX + 1) <= PARALLEL_MPX
+    ]
+    alone = [i for i in range(len(sources)) if i not in set(small)]
+    total = len(sources)
+    results: dict[int, tuple[Path, ...]] = {}
+    started = time.monotonic()
+
+    def done(index: int, made: tuple[Path, ...]) -> None:
+        results[index] = made
+        progress.write_text(f"{len(results)}/{total}")
+        print(
+            f"[{len(results)}/{total}] {sources[index].name}"
+            f" ({time.monotonic() - started:.0f} s)",
+            flush=True,
+        )
+
+    progress.write_text(f"0/{total}")
+    workers = worker_count()
+    print(f"Converting {total} files, {workers} at once", flush=True)
+    with ThreadPoolExecutor(workers) as pool:
+        futures = {pool.submit(convert, i): i for i in small}
+        try:
+            for future in as_completed(futures):
+                done(futures[future], future.result())
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+    for index in alone:
+        done(index, convert(index))
+    return results
+
+
 def write_media_bundle(package: Path, manifest: dict, bundle_dir: Path) -> None:
     kind = manifest["kind"]
     media = manifest.get("media")
@@ -234,66 +317,83 @@ def write_media_bundle(package: Path, manifest: dict, bundle_dir: Path) -> None:
 
     converted = bundle_dir / ".converted"
     converted.mkdir()
-    rows: list[dict] = []
-    source_to_output: dict[str, str] = {}
-    for index, entry in enumerate(media, 1):
+    # Check every entry before the first conversion: a bad one fails at once.
+    sources: list[Path] = []
+    edits: list[tuple] = []
+    outputs: dict[str, str] = {}
+    for entry in media:
         source = safe_relative(package, str(entry["file"]))
         if not source.is_file():
             raise ValueError(f"media file does not exist: {entry['file']}")
         ext = source.suffix.lower()
+        if ext not in IMAGE_EXTS | VIDEO_EXTS:
+            raise ValueError(f"unsupported media type: {source.suffix}")
+        edit = parse_edit(entry)
+        if any(edit) and ext not in IMAGE_EXTS:
+            raise ValueError(f"rotate and crop apply to images only: {entry['file']}")
+        # The output is named after the stem. Two sources with one stem would
+        # overwrite each other, and corrupt each other when run in parallel.
+        names = [source.stem + ".webp"]
+        if ext in VIDEO_EXTS:
+            names = [source.stem + ".webm", source.stem + "-poster.webp"]
+        for name in names:
+            if name in outputs:
+                raise ValueError(
+                    f"{outputs[name]} and {entry['file']} both become {name}: rename one"
+                )
+            outputs[name] = str(entry["file"])
+        sources.append(source)
+        edits.append(edit)
+
+    def convert(index: int) -> tuple[Path, ...]:
+        source = sources[index]
+        if source.suffix.lower() in IMAGE_EXTS:
+            image = convert_image(source, converted, *edits[index])
+            made: tuple[Path, ...] = (image,)
+        else:
+            made = convert_video(source, converted)
+            image = made[1]
+        # Small lossy copies for grids, cards and stages.
+        make_variants(image)
+        return made
+
+    results = convert_all(sources, convert, progress=package / PROGRESS)
+
+    rows: list[dict] = []
+    source_to_output: dict[str, str] = {}
+    for index, entry in enumerate(media):
+        source, made = sources[index], results[index]
         # Title: short name, defaults to the file name. Caption: optional
         # markdown text shown under the title in the detail panel.
-        title = str(entry.get("title") or humanize_stem(source.stem))
+        row = {
+            "file": made[0].name,
+            "title": str(entry.get("title") or humanize_stem(source.stem)),
+            "position": int(entry.get("position", index + 1)),
+        }
         caption = str(entry.get("caption") or "").strip()
-        position = int(entry.get("position", index))
-        rotate, crop = parse_edit(entry)
-        if (rotate or crop) and ext not in IMAGE_EXTS:
-            raise ValueError(f"rotate and crop apply to images only: {entry['file']}")
-        if ext in IMAGE_EXTS:
-            filename = convert_image(source, converted, rotate, crop).name
+        if len(made) == 1:
+            rows.append(row | {"caption": caption, "kind": "image"})
+        else:
+            output, poster = made
             rows.append(
-                {
-                    "file": filename,
-                    "title": title,
+                row
+                | {
                     "caption": caption,
-                    "position": position,
-                    "kind": "image",
-                }
-            )
-            source_to_output[source.name] = filename
-        elif ext in VIDEO_EXTS:
-            output, poster = convert_video(source, converted)
-            rows.append(
-                {
-                    "file": output.name,
-                    "title": title,
-                    "caption": caption,
-                    "position": position,
                     "kind": "video",
                     "poster": poster.name,
                     "format": "WebM · VP9",
+                    # The source dimensions can be storage-oriented (phone
+                    # rotation metadata). Use the served WebM dimensions for
+                    # layout so a wide clip cannot be put in a portrait box.
+                    "ratio": video_aspect_ratio(output),
                     **probe_video(source),
                 }
             )
-            rows.append(
-                {
-                    "file": poster.name,
-                    "title": title,
-                    "position": position,
-                    "kind": "image",
-                    "role": "poster",
-                }
-            )
-            source_to_output[source.name] = poster.name
-        else:
-            raise ValueError(f"unsupported media type: {source.suffix}")
+            rows.append(row | {"file": poster.name, "kind": "image", "role": "poster"})
+        source_to_output[source.name] = made[-1].name
     for file in converted.iterdir():
         shutil.move(str(file), bundle_dir / file.name)
     converted.rmdir()
-    # Small lossy copies for grids, cards and stages. One image at a time keeps memory low.
-    for row in rows:
-        if row["kind"] == "image":
-            make_variants(bundle_dir / row["file"])
 
     thumbnail_source = manifest.get("thumbnail")
     thumbnail = None
@@ -311,7 +411,9 @@ def write_media_bundle(package: Path, manifest: dict, bundle_dir: Path) -> None:
 # this kind (the text of the file) and slug.
 REPLACE = ".replace"
 ERROR = ".error"
-META = {REPLACE, ERROR}
+# How far the conversion is ("23/67"). The web editor's list shows it.
+PROGRESS = ".progress"
+META = {REPLACE, ERROR, PROGRESS}
 
 
 def link_or_copy(src: str, dst: str) -> None:
@@ -418,6 +520,7 @@ def retire_original(old: Path, new: Path) -> None:
 
 def fail_package(package: Path, exc: Exception) -> None:
     """A failed upload goes back to the drafts (the web editor shows the error)."""
+    (package / PROGRESS).unlink(missing_ok=True)
     (package / ERROR).write_text(f"{exc}\n")
     target = DRAFTS / package.name
     if not target.exists():

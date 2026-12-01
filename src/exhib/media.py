@@ -16,6 +16,14 @@ def run(args: list[str], env: dict[str, str] | None = None) -> None:
     subprocess.run(args, check=True, env=env)
 
 
+def encode_lossless(source: Path, output: Path) -> None:
+    # The pixels are exact at any effort. On phone photos -m 4 -q 50 takes
+    # about 2/3 of the time of -m 6 (which means -q 75), and the files are
+    # not larger. -mt does nothing at these settings.
+    command = ["cwebp", "-quiet", "-lossless", "-exact", "-m", "4", "-q", "50"]
+    run([*command, str(source), "-o", str(output)])
+
+
 def copy_metadata(source: Path, output: Path) -> None:
     # Only the tags the site shows, plus the place name (exhib.metadata).
     keep(source, output)
@@ -162,24 +170,67 @@ def image_size(path: Path) -> tuple[int, int]:
     return int(width), int(height)
 
 
-def decode_upright(source: Path, decoded: Path) -> None:
-    """Decode to a PNG whose pixels are upright (EXIF orientation applied)."""
-    if source.suffix.lower() in {".heic", ".heif"}:
-        # heif-convert applies the rotation to the pixels.
-        run(["heif-convert", str(source), str(decoded)])
-        return
+def megapixels(paths: list[Path]) -> dict[Path, float]:
+    """Stored size of each image. A file exiftool cannot read is missing."""
+    if not paths:
+        return {}
+    out = subprocess.run(
+        ["exiftool", "-j", "-n", "-ImageWidth", "-ImageHeight", *map(str, paths)],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    sizes = {}
+    for row in json.loads(out or "[]"):
+        try:
+            pixels = int(row["ImageWidth"]) * int(row["ImageHeight"])
+        except KeyError, ValueError, TypeError:
+            continue
+        sizes[Path(row["SourceFile"])] = pixels / 1e6
+    return sizes
+
+
+def video_aspect_ratio(path: Path) -> str:
+    """Return the encoded video's pixel aspect as a CSS-friendly number.
+
+    This is read from the converted WebM, rather than inferred from the
+    upload. FFmpeg applies a phone video's display rotation while converting,
+    so the output dimensions are the only reliable dimensions for the page.
+    """
+    width, height = image_size(path)
+    if width < 1 or height < 1:
+        raise ValueError(f"video has invalid dimensions: {path}")
+    return f"{width / height:.9f}".rstrip("0").rstrip(".")
+
+
+def orientation(source: Path) -> int:
+    """The EXIF Orientation code; 1 (upright) if there is none."""
     code = subprocess.run(
         ["exiftool", "-s3", "-n", "-Orientation", str(source)],
         capture_output=True,
         text=True,
         check=False,
     ).stdout.strip()
-    filters = ORIENTATION.get(int(code) if code.isdigit() else 1, [])
-    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-noautorotate"]
-    command += ["-i", str(source), "-frames:v", "1"]
-    if filters:
-        command += ["-vf", ",".join(filters)]
-    run([*command, str(decoded)])
+    return int(code) if code.isdigit() and int(code) in ORIENTATION else 1
+
+
+def decode_upright(source: Path, decoded: Path) -> None:
+    """Decode to a PNG whose pixels are upright (EXIF orientation applied).
+
+    The PNG has no EXIF. ffmpeg 8 copies the EXIF of its input into a PNG,
+    Orientation included; the next ffmpeg would turn the upright pixels again.
+    """
+    if source.suffix.lower() in {".heic", ".heif"}:
+        # heif-convert applies the rotation to the pixels.
+        run(["heif-convert", str(source), str(decoded)])
+    else:
+        filters = ORIENTATION[orientation(source)]
+        command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+        command += ["-noautorotate", "-i", str(source), "-frames:v", "1"]
+        if filters:
+            command += ["-vf", ",".join(filters)]
+        run([*command, str(decoded)])
+    run(["exiftool", "-q", "-m", "-overwrite_original", "-EXIF:all=", str(decoded)])
 
 
 def edit_image(source: Path, decoded: Path, rotate: float, crop) -> None:
@@ -204,90 +255,52 @@ def convert_image(
     rotate: float = 0.0,
     crop: list[float] | None = None,
 ) -> Path:
-    # Encode lossless WebP. Copy the full source metadata back, so Hugo can read it.
+    # Encode lossless WebP with upright pixels, and copy the kept metadata.
     # rotate and crop (see parse_edit) are the owner's edits; Apple Photos
     # edits are lost when an original is exported, so they are redone here.
-    ext = source.suffix.lower()
+    # An Orientation tag is applied to the pixels, never left to the viewer:
+    # the small copies carry no metadata and would lie on their side.
     decoded = destination / (source.stem + ".decoded.png")
     output = destination / (source.stem + ".webp")
-    cwebp_inputs = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"}
-    rotated = False
-    edited = bool(rotate) or crop is not None
-    if edited:
+    cwebp_inputs = {".jpg", ".jpeg", ".png", ".webp"}
+    if rotate or crop is not None:
         edit_image(source, decoded, rotate, crop)
-        run(
-            [
-                "cwebp",
-                "-quiet",
-                "-lossless",
-                "-exact",
-                "-m",
-                "6",
-                str(decoded),
-                "-o",
-                str(output),
-            ]
-        )
-        decoded.unlink(missing_ok=True)
-        rotated = True
-    elif ext in cwebp_inputs:
-        run(
-            [
-                "cwebp",
-                "-quiet",
-                "-lossless",
-                "-exact",
-                "-m",
-                "6",
-                str(source),
-                "-o",
-                str(output),
-            ]
-        )
+    elif source.suffix.lower() not in cwebp_inputs or orientation(source) != 1:
+        decode_upright(source, decoded)
+    if decoded.is_file():
+        encode_lossless(decoded, output)
+        decoded.unlink()
     else:
-        if ext in {".heic", ".heif"}:
-            # heif-convert applies the rotation to the pixels.
-            run(["heif-convert", str(source), str(decoded)])
-            rotated = True
-        else:
-            run(
-                [
-                    "ffmpeg",
-                    "-hide_banner",
-                    "-loglevel",
-                    "error",
-                    "-y",
-                    "-noautorotate",
-                    "-i",
-                    str(source),
-                    "-frames:v",
-                    "1",
-                    str(decoded),
-                ]
-            )
-        run(
-            [
-                "cwebp",
-                "-quiet",
-                "-lossless",
-                "-exact",
-                "-m",
-                "6",
-                str(decoded),
-                "-o",
-                str(output),
-            ]
-        )
-        decoded.unlink(missing_ok=True)
+        encode_lossless(source, output)
     copy_metadata(source, output)
-    if rotated:
-        # The pixels are already upright (HEIC decode, or an edit). The copied
-        # Orientation tag would turn them again in a viewer that honours it.
-        run(
-            ["exiftool", "-q", "-m", "-overwrite_original", "-Orientation#=1"]
-            + [str(output)]
-        )
+    reset_orientation(output)
     return output
+
+
+def reset_orientation(path: Path) -> None:
+    # The pixels are upright. A copied tag would turn them again.
+    run(["exiftool", "-q", "-m", "-overwrite_original", "-Orientation#=1", str(path)])
+
+
+def turn_master_upright(master: Path) -> bool:
+    """Apply the Orientation tag of a published WebP to its pixels.
+
+    Lossless. False if it is upright already.
+    """
+    if orientation(master) == 1:
+        return False
+    decoded = master.with_name(f".{master.name}.upright.png")
+    partial = master.with_name(f".{master.name}.part")
+    try:
+        decode_upright(master, decoded)
+        encode_lossless(decoded, partial)
+        keep(master, partial)
+        reset_orientation(partial)
+        partial.rename(master)
+    finally:
+        decoded.unlink(missing_ok=True)
+        partial.unlink(missing_ok=True)
+    return True
 
 
 def video_pixel_format(source: Path) -> str:
@@ -366,30 +379,28 @@ def convert_video(source: Path, destination: Path) -> tuple[Path, Path]:
             str(output),
         ]
     )
-    # Poster: the frame at 1 s. A clip of 1 s or less has no frame there;
-    # ffmpeg then writes nothing but still exits 0. Fall back to frame 0.
+    # Extract the poster from the converted WebM, not the upload. The
+    # conversion applies a phone video's display rotation, so doing this from
+    # the source can produce a poster whose dimensions disagree with the
+    # actual video. A mismatched poster makes the browser letterbox a wide
+    # video inside a portrait <video> box. The converted file also gives the
+    # poster exactly the same pixel aspect ratio as the file we serve.
+    # A clip of 1 s or less has no frame there; ffmpeg then writes nothing but
+    # still exits 0. Fall back to frame 0.
     grab = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
     try:
-        run([*grab, "-ss", "1", "-i", str(source), "-frames:v", "1", str(poster_png)])
+        run([*grab, "-ss", "1", "-i", str(output), "-frames:v", "1", str(poster_png)])
     except subprocess.CalledProcessError:
         pass
     if not poster_png.is_file() or poster_png.stat().st_size == 0:
-        run([*grab, "-i", str(source), "-frames:v", "1", str(poster_png)])
-    run(
-        [
-            "cwebp",
-            "-quiet",
-            "-lossless",
-            "-exact",
-            "-m",
-            "6",
-            str(poster_png),
-            "-o",
-            str(poster),
-        ]
-    )
+        run([*grab, "-i", str(output), "-frames:v", "1", str(poster_png)])
+    encode_lossless(poster_png, poster)
     poster_png.unlink(missing_ok=True)
     copy_metadata(source, poster)
+    # The frame above is already upright. Do not copy a source rotation tag
+    # onto it: Hugo and browsers would rotate the pixels a second time and
+    # report/use the wrong aspect ratio.
+    reset_orientation(poster)
     return output, poster
 
 
