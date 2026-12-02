@@ -1,6 +1,6 @@
 [project]
 name = "exhib"
-version = "0.7.4"
+version = "0.7.5"
 description = "Gallery processor, serving supervisor and manifest editor."
 requires-python = ">=3.15"
 dependencies = []
