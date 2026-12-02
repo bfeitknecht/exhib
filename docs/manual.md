@@ -75,11 +75,11 @@ upright JPEGs (HEIC too), made on the server.
 
 Every item is one folder. The folder name is the URL slug. Use lowercase letters, digits and hyphens (`evening-walks`, `2026-11`). The folder holds `manifest.toml` and the source files:
 
-| Kind         | Source files                        | URL                    |
-| ------------ | ----------------------------------- | ---------------------- |
-| `collection` | images and videos                   | `/collections/<slug>/` |
-| `piece`      | one image or video                  | `/pieces/<slug>/`      |
-| `writing`    | exactly one `.md` file (the body)   | `/writings/<slug>/`    |
+| Kind         | Source files                      | URL                    |
+| ------------ | --------------------------------- | ---------------------- |
+| `collection` | images and videos                 | `/collections/<slug>/` |
+| `piece`      | one image or video                | `/pieces/<slug>/`      |
+| `writing`    | exactly one `.md` file (the body) | `/writings/<slug>/`    |
 
 Do not convert media. The processor does that.
 
@@ -91,11 +91,11 @@ You do not need to write `manifest.toml` by hand. Put the source files in a slug
 just manifest [folder] [--port N] [--no-browser]
 ```
 
-| Argument       | Meaning                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| `[folder]`     | `uploads` (default) or one slug folder in it. Relative to where you run `just`.            |
-| `--port N`     | serve on port `N`. Default: any free port.                                                 |
-| `--no-browser` | do not open the browser. Open the printed URL yourself.                                    |
+| Argument       | Meaning                                                                         |
+| -------------- | ------------------------------------------------------------------------------- |
+| `[folder]`     | `uploads` (default) or one slug folder in it. Relative to where you run `just`. |
+| `--port N`     | serve on port `N`. Default: any free port.                                      |
+| `--no-browser` | do not open the browser. Open the printed URL yourself.                         |
 
 ```nu
 just manifest                        # folder list of uploads/
@@ -142,17 +142,17 @@ title = "Evening walks"
 date = 2026-11-07T18:30:00Z
 ```
 
-| Key           | Required | Meaning                                                                                       |
-| ------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `kind`        | yes      | `"collection"`, `"piece"` or `"writing"`                                                      |
-| `title`       | yes      | page title                                                                                    |
-| `date`        | yes      | TOML datetime (not a string). No zone means UTC. Sets feed order, newest first.               |
-| `description` | no       | markdown; shown in intro and cards, flattened in feeds and `<meta>`                           |
-| `tags`        | no       | list of strings, e.g. `["evergrowing"]`. Use slug-like names.                                 |
-| `thumbnail`   | no       | collection only. File name of one source file. Without it, the card shows a mosaic.          |
-| `sort`        | no       | collection and piece. `"position"` (default) or `"date"`. See below.                          |
-| `thumbnail_focus` | no   | collection only, with `thumbnail`. Crop of the cover on the card: `[x, y]` in percent, as CSS `object-position`. Default `[50, 50]`. |
-| `[[media]]`   | no       | collection and piece. Per-file overrides. Without it, every supported file is included.       |
+| Key               | Required | Meaning                                                                                                                              |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `kind`            | yes      | `"collection"`, `"piece"` or `"writing"`                                                                                             |
+| `title`           | yes      | page title                                                                                                                           |
+| `date`            | yes      | TOML datetime (not a string). No zone means UTC. Sets feed order, newest first.                                                      |
+| `description`     | no       | markdown; shown in intro and cards, flattened in feeds and `<meta>`                                                                  |
+| `tags`            | no       | list of strings, e.g. `["evergrowing"]`. Use slug-like names.                                                                        |
+| `thumbnail`       | no       | collection only. File name of one source file. Without it, the card shows a mosaic.                                                  |
+| `sort`            | no       | collection and piece. `"position"` (default) or `"date"`. See below.                                                                 |
+| `thumbnail_focus` | no       | collection only, with `thumbnail`. Crop of the cover on the card: `[x, y]` in percent, as CSS `object-position`. Default `[50, 50]`. |
+| `[[media]]`       | no       | collection and piece. Per-file overrides. Without it, every supported file is included.                                              |
 
 Without `[[media]]`:
 
@@ -183,9 +183,9 @@ file = "clip.mov"
 
 Order on the page. One order for every view: the grid, the fullscreen navigation (`<< n/m >>`, arrow keys), the piece stage and the homepage mosaic. Images and videos mix.
 
-| `sort`                 | Order                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------ |
-| `"position"` (default) | `position` only. Capture dates are ignored.                                                            |
+| `sort`                 | Order                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `"position"` (default) | `position` only. Capture dates are ignored.                                                                  |
 | `"date"`               | capture date, oldest first: image EXIF date, video creation date. Items without a date follow by `position`. |
 
 Use `sort = "date"` for dumps (e.g. a month of phone photos): no `[[media]]` needed, everything sorts chronologically. PNG exports from design tools usually have no capture date, so `date` mode falls back to position for them.
@@ -292,11 +292,11 @@ just upload uploads/bw
 
 The pod has 2 GiB. Measured with a 2 GiB cap:
 
-| Step                                    | Peak memory                      |
-| --------------------------------------- | -------------------------------- |
-| `cwebp` on 4961×7016 RGBA (35 Mpx)      | 0.6–0.8 GB                       |
-| `cwebp` on 7016×9921 RGBA (70 Mpx)      | 1.5 GB (too close; do not use)   |
-| Hugo cold build with 35 Mpx posters     | 1.5 GB (2 threads, `GOMEMLIMIT`) |
+| Step                                | Peak memory                      |
+| ----------------------------------- | -------------------------------- |
+| `cwebp` on 4961×7016 RGBA (35 Mpx)  | 0.6–0.8 GB                       |
+| `cwebp` on 7016×9921 RGBA (70 Mpx)  | 1.5 GB (too close; do not use)   |
+| Hugo cold build with 35 Mpx posters | 1.5 GB (2 threads, `GOMEMLIMIT`) |
 
 Keep images at or below about 35 Mpx (A2 at 300 dpi, 4961×7016). Downscale larger ones before upload:
 
@@ -386,14 +386,14 @@ Upload path, step by step:
 2. **Detect** (`exhib/watch.py`). Every 3 s, takes non-hidden folders in `/data/incoming`, sorted, one at a time.
 3. **Validate** (`exhib/bundle.py: read_manifest`, `publish_bundle`). Slug format, `kind`, `title`, TOML datetime `date`, no existing `/data/originals/<kind>/<slug>`.
 4. **Write the bundle** in `/data/content/<section>/<slug>/`:
-    - Writing (`write_writing`): checks the one `.md` body, then writes `index.md` = front matter from the manifest + body.
-    - Collection or piece (`write_media_bundle`): converts each file (`exhib/media.py`) into a scratch dir `.converted/`, then writes `_index.md` (collection) or `index.md` (piece).
-        - Images: `cwebp -lossless -exact -m 4 -q 50` to WebP (the pixels are exact at any effort; this one is faster than `-m 6` and not larger). HEIC/HEIF decode first with `heif-convert`; AVIF via `ffmpeg`. Then `exhib/metadata.py` replaces all metadata with the kept set from the source (camera, lens, exposure, flash, dates, GPS, orientation, ICC profile) and adds XMP City and Country from the GPS (`exhib/places.py`, offline GeoNames table).
-        - Video: `ffmpeg` to WebM. Quality-targeted VP9 (`-crf 32 -b:v 0 -deadline good -cpu-used 4 -row-mt 1`): camera footage defeats lossless compression, and a 10 MB clip became 550 MB. The long side is capped at 1920 px (never upscaled; current phone clips are 1080p, so nothing is scaled). 10-bit HLG sources stay 10-bit VP9, so HDR clips keep their look; 8-bit sources become `yuv420p`. Only the first decodable audio track is mapped: phone clips carry audio tracks with no decoder (Apple spatial sound, `apac`), sometimes first. Opus 128k audio, metadata kept. Poster: frame at 1 s (falls back to frame 0) from the converted WebM, to lossless WebP, with its orientation reset so its dimensions match the served pixels.
-        - Small copies (`exhib/variants.py`): after conversion, each image gets lossy WebP copies (480/960/1920/2880 px, q80) and a 24 px blur, named `<stem>.<hash>.w<width>.webp`. Templates link the copies; Hugo resizes nothing at build time.
-        - Reuse: when an item is published again, a file with the same bytes, `rotate` and `crop` as the published original is not converted: the new bundle hard-links its published output. A changed caption, order, title or cover converts nothing. To force one file, change it or its edit; to force all, delete the item (§7) and publish it as new.
-        - Order: images run in parallel, one per CPU of the pod limit and one per GiB of its memory limit (1 GiB stays free); 2 CPU and 3 GiB give two. `EXHIB_WORKERS` overrides. Videos, and images above 36 Mpx, run one at a time afterwards. The log prints `[23/67] name (seconds)`, the web editor's list shows `publishing… 23/67`. Two files with the same stem (`a.jpg` and `a.png`) are refused: both would become `a.webp`.
-        - Video facts: `ffprobe` (JSON) for resolution, frame rate, duration, capture date (`com.apple.quicktime.creationdate`, else `creation_time`). Falls back to parsing the `ffmpeg -i` banner. The converted WebM dimensions also provide the stored aspect ratio. Format is fixed `WebM · VP9`.
+   - Writing (`write_writing`): checks the one `.md` body, then writes `index.md` = front matter from the manifest + body.
+   - Collection or piece (`write_media_bundle`): converts each file (`exhib/media.py`) into a scratch dir `.converted/`, then writes `_index.md` (collection) or `index.md` (piece).
+     - Images: `cwebp -lossless -exact -m 4 -q 50` to WebP (the pixels are exact at any effort; this one is faster than `-m 6` and not larger). HEIC/HEIF decode first with `heif-convert`; AVIF via `ffmpeg`. Then `exhib/metadata.py` replaces all metadata with the kept set from the source (camera, lens, exposure, flash, dates, GPS, orientation, ICC profile) and adds XMP City and Country from the GPS (`exhib/places.py`, offline GeoNames table).
+     - Video: `ffmpeg` to WebM. Quality-targeted VP9 (`-crf 32 -b:v 0 -deadline good -cpu-used 4 -row-mt 1`): camera footage defeats lossless compression, and a 10 MB clip became 550 MB. The long side is capped at 1920 px (never upscaled; current phone clips are 1080p, so nothing is scaled). 10-bit HLG sources stay 10-bit VP9, so HDR clips keep their look; 8-bit sources become `yuv420p`. Only the first decodable audio track is mapped: phone clips carry audio tracks with no decoder (Apple spatial sound, `apac`), sometimes first. Opus 128k audio, metadata kept. Poster: frame at 1 s (falls back to frame 0) from the converted WebM, to lossless WebP, with its orientation reset so its dimensions match the served pixels.
+     - Small copies (`exhib/variants.py`): after conversion, each image gets lossy WebP copies (480/960/1920/2880 px, q80) and a 24 px blur, named `<stem>.<hash>.w<width>.webp`. Templates link the copies; Hugo resizes nothing at build time.
+     - Reuse: when an item is published again, a file with the same bytes, `rotate` and `crop` as the published original is not converted: the new bundle hard-links its published output. A changed caption, order, title or cover converts nothing. To force one file, change it or its edit; to force all, delete the item (§7) and publish it as new.
+     - Order: images run in parallel, one per CPU of the pod limit and one per GiB of its memory limit (1 GiB stays free); 2 CPU and 3 GiB give two. `EXHIB_WORKERS` overrides. Videos, and images above 36 Mpx, run one at a time afterwards. The log prints `[23/67] name (seconds)`, the web editor's list shows `publishing… 23/67`. Two files with the same stem (`a.jpg` and `a.png`) are refused: both would become `a.webp`.
+     - Video facts: `ffprobe` (JSON) for resolution, frame rate, duration, capture date (`com.apple.quicktime.creationdate`, else `creation_time`). Falls back to parsing the `ffmpeg -i` banner. The converted WebM dimensions also provide the stored aspect ratio. Format is fixed `WebM · VP9`.
 5. **Front matter** (`build_front_matter`). TOML `+++` block: `title`, `date` (UTC offset), optional `description`, `tags`, `thumbnail` (mapped to the converted file; a video maps to its poster), `thumbnail_focus`. Media bundles get one `[[resources]]` per output file with `params.position` and `params.kind`. Videos also get `format`, `resolution`, `framerate`, `duration`, `ratio`, `poster`. Each poster is its own resource with `role = "poster"`, so templates hide it from the grid.
 6. **Keep original.** Copies the upload folder to `/data/originals/<kind>/.<slug>.pending`.
 7. **Build** (`build_and_publish`). `hugo --source /app --contentDir /data/content --destination /data/.public-next --minify`. Templates come from the image; content from the PVC. Hugo reads EXIF from the WebP files at build time for the metadata list and ordering.
@@ -463,16 +463,16 @@ A new stanza.
 
 Python is 3.15, managed by uv. One uv project at the repo root: the package `exhib` in `src/exhib/`, no third-party dependencies, one command `exhib`:
 
-| Command          | Runs where   | Does                                                   |
-| ---------------- | ------------ | ------------------------------------------------------ |
-| `exhib serve`    | image        | the supervisor (image `ENTRYPOINT`)                    |
-| `exhib watch`    | image        | the ingest loop                                        |
-| `exhib rebuild`  | image        | rebuild the site once (`just rebuild`)                 |
-| `exhib variants` | image        | missing small copies, then rebuild (`just variants`)   |
-| `exhib metadata` | image        | published images to the kept metadata (`just metadata`) |
-| `exhib upright` | image | published images with a rotation tag turned upright; lists edited ones to check (`just upright`) |
-| `exhib web`      | image        | the gallery editor on the PVC (`/upload`)              |
-| `exhib edit`     | your machine | the manifest editor on `uploads/` (`just manifest`)    |
+| Command          | Runs where   | Does                                                                                             |
+| ---------------- | ------------ | ------------------------------------------------------------------------------------------------ |
+| `exhib serve`    | image        | the supervisor (image `ENTRYPOINT`)                                                              |
+| `exhib watch`    | image        | the ingest loop                                                                                  |
+| `exhib rebuild`  | image        | rebuild the site once (`just rebuild`)                                                           |
+| `exhib variants` | image        | missing small copies, then rebuild (`just variants`)                                             |
+| `exhib metadata` | image        | published images to the kept metadata (`just metadata`)                                          |
+| `exhib upright`  | image        | published images with a rotation tag turned upright; lists edited ones to check (`just upright`) |
+| `exhib web`      | image        | the gallery editor on the PVC (`/upload`)                                                        |
+| `exhib edit`     | your machine | the manifest editor on `uploads/` (`just manifest`)                                              |
 
 Modules: `rules` (extensions, kinds, slug rule, default titles: shared by the processor and the editor), `paths`, `media`, `variants`, `bundle`, `watch`, `supervisor`, `web`, and `editor/` (`index.html`, `manifest`, `server`, `local`). `docs/` is not in the image (`.dockerignore`).
 

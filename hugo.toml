@@ -12,44 +12,44 @@ noBuildLock = true
 
 # Keep the default RSS media type. Pin baseName so the feed stays at /rss.xml.
 [outputFormats.RSS]
-  mediaType = "application/rss+xml"
-  baseName = "rss"
-  isPlainText = true
-  rel = "alternate"
+mediaType = "application/rss+xml"
+baseName = "rss"
+isPlainText = true
+rel = "alternate"
 
 [mediaTypes."application/atom+xml"]
-  suffixes = ["xml"]
+suffixes = ["xml"]
 
 [outputFormats.Atom]
-  mediaType = "application/atom+xml"
-  baseName = "atom"
-  isPlainText = true
-  rel = "alternate"
+mediaType = "application/atom+xml"
+baseName = "atom"
+isPlainText = true
+rel = "alternate"
 
 [outputs]
-  home = ["HTML", "RSS", "Atom"]
-  section = ["HTML"]
-  page = ["HTML"]
-  taxonomy = ["HTML"]
-  term = ["HTML"]
+home = ["HTML", "RSS", "Atom"]
+section = ["HTML"]
+page = ["HTML"]
+taxonomy = ["HTML"]
+term = ["HTML"]
 
 [params]
-  description = "A collection of pictures, videos, graphic designs, and writings."
+description = "A collection of pictures, videos, graphic designs, and writings."
 
 [taxonomies]
-  tag = "tags"
+tag = "tags"
 
 [markup.goldmark.renderer]
-  unsafe = false
+unsafe = false
 
 [imaging]
-  resampleFilter = "Lanczos"
+resampleFilter = "Lanczos"
 
 [imaging.jpeg]
-  quality = 88
+quality = 88
 [imaging.webp]
-  quality = 88
+quality = 88
 
 [imaging.meta]
-  fields = ["**"]
-  sources = ["exif", "iptc", "xmp"]
+fields = ["**"]
+sources = ["exif", "iptc", "xmp"]
