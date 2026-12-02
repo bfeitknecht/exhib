@@ -11,8 +11,8 @@ From the former README. The upload guide is [manual.md](manual.md).
 | Pieces index      | `/pieces/`             | `layouts/pieces/section.html`      | List of standalone pieces, newest first                                                                                                                              |
 | Collection        | `/collections/<slug>/` | `layouts/collections/section.html` | Title/date/description, 1:√2 image/video grid, CSS `:target` details with close and `<< n/m >>` (and arrow/Escape) navigation                                        |
 | Writings index    | `/writings/`           | `layouts/writings/section.html`    | List of writings, newest first                                                                                                                                       |
-| Tags (cloud)      | `/tags/`               | `layouts/taxonomy.html`   | All tags sized by usage; the global nav's `/tags/` entry                                                                                                           |
-| Tag (filter)      | `/tags/<tag>/`         | `layouts/term.html`       | Pieces, collections and writings carrying the tag, newest first; text cards: title, date, description, tags                                                                  |
+| Tags (cloud)      | `/tags/`               | `layouts/taxonomy.html`            | All tags sized by usage; the global nav's `/tags/` entry                                                                                                             |
+| Tag (filter)      | `/tags/<tag>/`         | `layouts/term.html`                | Pieces, collections and writings carrying the tag, newest first; text cards: title, date, description, tags                                                          |
 | Writing           | `/writings/<slug>/`    | `layouts/writings/single.html`     | Title/date/description and a markdown body in a verse measure; no media, no metadata                                                                                 |
 | Standalone piece  | `/pieces/<slug>/`      | `layouts/pieces/single.html`       | Title/date/description and the first media item as stage artwork (`.piece-flow`), no metadata; clicking opens a fullscreen detail with metadata and no previous/next |
 
@@ -197,4 +197,3 @@ Still images in JPEG, PNG, WebP, AVIF, TIFF, HEIC or HEIF are converted to **los
 The processor writes one generated Hugo page bundle per upload. For a collection, each included file becomes one item in the grid and in the CSS-only detail navigation. For a standalone piece, the first ordered media item is shown; videos open in the same closeable detail overlay. There is no JavaScript admin UI and no network upload service.
 
 Hugo configuration, SWS configuration, manifests and generated page front matter use TOML. Kubernetes resources stay YAML, as required by Kubernetes/Kustomize. The pod runs one image, built from this repo; the infra repo only references it. It needs rebuilding when templates, conversion logic, the SWS base version, `sws.toml` or dependencies change. It does not need rebuilding when content changes.
-
