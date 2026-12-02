@@ -12,27 +12,27 @@ default:
 manifest folder="uploads" *flags:
     #!/usr/bin/env bash
     set -euo pipefail
-    cd "{{invocation_directory()}}"
-    FOLDER="{{folder}}"
+    cd "{{ invocation_directory() }}"
+    FOLDER="{{ folder }}"
     # Run from anywhere: fall back to uploads/ next to this justfile.
-    [[ -d "$FOLDER" ]] || FOLDER="{{justfile_directory()}}/{{folder}}"
-    [[ -d "$FOLDER" ]] || { echo "Not a folder: {{folder}}" >&2; exit 2; }
-    exec uv run --quiet --project "{{justfile_directory()}}" \
-      exhib edit "$(cd "$FOLDER" && pwd)" {{flags}}
+    [[ -d "$FOLDER" ]] || FOLDER="{{ justfile_directory() }}/{{ folder }}"
+    [[ -d "$FOLDER" ]] || { echo "Not a folder: {{ folder }}" >&2; exit 2; }
+    exec uv run --quiet --project "{{ justfile_directory() }}" \
+      exhib edit "$(cd "$FOLDER" && pwd)" {{ flags }}
 
 # Upload a slug folder (manifest.toml plus media, or plus one .md body for a writing). Needs kubectl for the cluster.
 upload folder:
     #!/usr/bin/env bash
     set -euo pipefail
-    cd "{{invocation_directory()}}"
-    PACKAGE="{{folder}}"
+    cd "{{ invocation_directory() }}"
+    PACKAGE="{{ folder }}"
     if [[ ! -d "$PACKAGE" ]]; then
       echo "Usage: just upload path/to/slug-folder" >&2
       exit 2
     fi
     PACKAGE="$(cd "$PACKAGE" && pwd)"
     SLUG="$(basename "$PACKAGE")"
-    [[ -f "$PACKAGE/manifest.toml" ]] || { echo "manifest.toml is required. Run: just manifest {{folder}}" >&2; exit 2; }
+    [[ -f "$PACKAGE/manifest.toml" ]] || { echo "manifest.toml is required. Run: just manifest {{ folder }}" >&2; exit 2; }
     [[ "$SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "Folder name must be a lowercase slug (letters, numbers, hyphens)." >&2; exit 2; }
     command -v kubectl >/dev/null || { echo "kubectl is required." >&2; exit 1; }
     [[ -f "$KUBECONFIG" ]] || { echo "No kubeconfig at $KUBECONFIG (infra repo root)." >&2; exit 1; }
@@ -58,13 +58,13 @@ logs:
 rebuild:
     kubectl -n exhib exec deploy/exhib -- exhib rebuild
 
-# Format Python sources. `just fmt --check` only reports (CI uses it).
+# Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
 fmt *flags:
-    uvx ruff@0.15 format {{flags}} src
+    treefmt {{ if flags == "--check" { "--ci" } else { flags } }}
 
-# Everything CI runs: format check, lint, Hugo build.
+# Everything CI runs: format check (treefmt), lint, Hugo build.
 check:
-    uvx ruff@0.15 format --check src
+    just fmt --check
     uvx ruff@0.15 check src
     hugo --quiet --destination "$(mktemp -d)"
 
@@ -84,7 +84,7 @@ release *flags:
     git fetch -q origin
     [[ "$(git rev-parse HEAD)" == "$(git rev-parse @{u})" ]] || { echo "HEAD differs from upstream; push or pull first" >&2; exit 1; }
     just check
-    if [[ "{{flags}}" == *--check* ]]; then echo "$tag is ready"; exit 0; fi
+    if [[ "{{ flags }}" == *--check* ]]; then echo "$tag is ready"; exit 0; fi
     git tag -a "$tag" -m "Release $version"
     git push origin "$tag"
     echo "pushed $tag; CI publishes ghcr.io/bfeitknecht/exhib"

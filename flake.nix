@@ -24,11 +24,28 @@
             }
           )
         );
+      # One formatter per file type (treefmt.toml). `nix fmt`, `just fmt`, CI
+      # and Zed's format on save all run this, so the output is the same.
+      treefmt =
+        pkgs:
+        pkgs.writeShellApplication {
+          name = "treefmt";
+          runtimeInputs = [
+            pkgs.nixfmt
+            pkgs.prettier
+            pkgs.taplo
+            pkgs.ruff
+            pkgs.just
+          ];
+          text = ''exec ${pkgs.lib.getExe pkgs.treefmt} "$@"'';
+        };
     in
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShellNoCC {
           packages = [
+            (treefmt pkgs)
+            pkgs.ruff
             pkgs.hugo
             pkgs.uv
             pkgs.python3
@@ -37,6 +54,6 @@
           ];
         };
       });
-      formatter = forAllSystems (pkgs: pkgs.nixfmt);
+      formatter = forAllSystems treefmt;
     };
 }
