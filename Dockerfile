@@ -9,7 +9,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /usr/local/bin/uv
 
 # A Hugo bump needs new HUGO_SHA256 values (hugo_X_checksums.txt).
 # renovate: datasource=github-releases depName=gohugoio/hugo extractVersion=^v(?<version>.*)$
-ARG HUGO_VERSION=0.170.1
+ARG HUGO_VERSION=0.171.1
 # A bump also needs new SWS_SHA256 values.
 # renovate: datasource=github-releases depName=static-web-server/static-web-server extractVersion=^v(?<version>.*)$
 ARG SWS_VERSION=2.44.3
