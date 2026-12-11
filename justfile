@@ -1,10 +1,10 @@
-# exhib: common tasks. Run `just` to list the recipes.
-# Paths are relative to the directory you run `just` from.
+# The commands for this repository.
 
+# Folder paths are relative to the directory you run `just` from.
 # kubectl uses the cluster kubeconfig in the infra repo root, next to this repo.
 export KUBECONFIG := justfile_directory() / ".." / "infra" / "kubeconfig"
 
-# List the available recipes.
+# List the recipes
 default:
     @just --list
 
@@ -78,16 +78,16 @@ release *flags:
     set -euo pipefail
     version="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)"
     tag="v${version}"
-    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "pyproject.toml version '$version' is not X.Y.Z" >&2; exit 1; }
-    ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "tag $tag exists; bump pyproject.toml" >&2; exit 1; }
-    [[ -z "$(git status --porcelain)" ]] || { echo "working tree is not clean; commit first" >&2; exit 1; }
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "release: pyproject.toml version '$version' is not X.Y.Z" >&2; exit 1; }
+    ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "release: tag $tag exists; bump pyproject.toml" >&2; exit 1; }
+    [[ -z "$(git status --porcelain)" ]] || { echo "release: working tree is not clean; commit first" >&2; exit 1; }
     git fetch -q origin
-    [[ "$(git rev-parse HEAD)" == "$(git rev-parse @{u})" ]] || { echo "HEAD differs from upstream; push or pull first" >&2; exit 1; }
+    [[ "$(git rev-parse HEAD)" == "$(git rev-parse @{u})" ]] || { echo "release: HEAD differs from upstream; push or pull first" >&2; exit 1; }
     just check
     if [[ "{{ flags }}" == *--check* ]]; then echo "$tag is ready"; exit 0; fi
     git tag -a "$tag" -m "Release $version"
     git push origin "$tag"
-    echo "pushed $tag; CI publishes ghcr.io/bfeitknecht/exhib"
+    echo "release: pushed $tag; CI publishes ghcr.io/bfeitknecht/exhib"
 
 # Make the small lossy copies for every image that lacks them, then rebuild. Safe to re-run.
 variants:
