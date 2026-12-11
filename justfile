@@ -65,7 +65,7 @@ fmt *flags:
 # Everything CI runs: format check (treefmt), lint, Hugo build.
 check:
     just fmt --check
-    uvx ruff@0.15 check src
+    ruff check src
     hugo --quiet --destination "$(mktemp -d)"
 
 # Build the image for the local architecture (smoke test before a release).
