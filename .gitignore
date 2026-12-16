@@ -10,3 +10,4 @@ __pycache__/
 /uploads/
 .ruff_cache/
 .direnv/
+resources/
