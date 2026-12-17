@@ -16,4 +16,4 @@ jobs:
       contents: read
       packages: write
     # The build and push logic is in the infra repo.
-    uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@58b191aed83176896d327e0b5326425ba3f30d5d996086dbefd72456afda9c6d # main
+    uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@520227aefc2807f8ac9d527b46ed3ad269535624 # main
