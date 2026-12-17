@@ -6,5 +6,5 @@ on: [push, delete]
 
 jobs:
   mirror:
-    uses: bfeitknecht/infra/.github/workflows/mirror-knot.yaml@a235668c92bf8ad8aa01be81ab129e6e08de57ad
+    uses: bfeitknecht/infra/.github/workflows/mirror-knot.yaml@760d58859055cd65de93d4c4e7f7088b0ddeeaae
     secrets: inherit
