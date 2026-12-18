@@ -30,10 +30,16 @@ def main() -> None:
     for path in (INCOMING, CONTENT, ORIGINALS, PUBLIC):
         path.mkdir(parents=True, exist_ok=True)
     # On first boot, seed the persistent content tree from the repository.
-    if not any(CONTENT.iterdir()):
-        seed = APP / "content"
-        if seed.is_dir():
-            shutil.copytree(seed, CONTENT, dirs_exist_ok=True)
+    seed = APP / "content"
+    if not any(CONTENT.iterdir()) and seed.is_dir():
+        shutil.copytree(seed, CONTENT, dirs_exist_ok=True)
+    # A section added after the first boot still needs its index page, or
+    # its link in the navigation leads nowhere until the first upload.
+    for section in SECTIONS.values():
+        page = CONTENT / section / "_index.md"
+        if (seed / section / "_index.md").is_file() and not page.exists():
+            page.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(seed / section / "_index.md", page)
     build_and_publish()
     while True:
         packages = sorted(

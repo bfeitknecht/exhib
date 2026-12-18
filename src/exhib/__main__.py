@@ -14,13 +14,15 @@ On the owner's machine:
 
 - ``exhib edit [folder] [--port N] [--no-browser]``  the manifest editor on
   ``uploads/`` (``just manifest``).
+- ``exhib playlist <url> <folder>``  write the manifest of a public playlist
+  (``just playlist``).
 """
 
 from __future__ import annotations
 
 import sys
 
-USAGE = "usage: exhib {serve|watch|rebuild|variants|metadata|upright|web|edit} [args]"
+USAGE = "usage: exhib {serve|watch|rebuild|variants|metadata|upright|web|edit|playlist} [args]"
 
 
 def main() -> int:
@@ -42,6 +44,10 @@ def main() -> int:
         from .web import main as run
     elif command == "edit":
         from .editor.local import main as run
+
+        return run(args)
+    elif command == "playlist":
+        from .playlist import main as run
 
         return run(args)
     else:

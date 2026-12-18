@@ -20,6 +20,13 @@ manifest folder="uploads" *flags:
     exec uv run --quiet --project "{{ justfile_directory() }}" \
       exhib edit "$(cd "$FOLDER" && pwd)" {{ flags }}
 
+# Write the manifest of a public playlist (Spotify, Apple Music, TIDAL, Deezer, YouTube Music). Run again to update the tracks.
+playlist url folder:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ invocation_directory() }}"
+    exec uv run --quiet --project "{{ justfile_directory() }}" exhib playlist "{{ url }}" "{{ folder }}"
+
 # Upload a slug folder (manifest.toml plus media, or plus one .md body for a writing). Needs kubectl for the cluster.
 upload folder:
     #!/usr/bin/env bash

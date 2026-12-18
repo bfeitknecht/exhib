@@ -13,6 +13,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .media import (
     convert_image,
@@ -77,7 +78,7 @@ def read_manifest(package: Path) -> dict:
         raise ValueError("manifest.toml is missing")
     manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("kind") not in SECTIONS:
-        raise ValueError("kind must be 'piece', 'collection' or 'writing'")
+        raise ValueError("kind must be 'piece', 'collection', 'writing' or 'playlist'")
     if not manifest.get("title"):
         raise ValueError("manifest.toml must include a title")
     if not isinstance(manifest.get("date"), datetime):
@@ -105,7 +106,7 @@ def build_front_matter(
     sort = manifest.get("sort", "position")
     if sort not in {"position", "date"}:
         raise ValueError("sort must be 'position' or 'date'")
-    if sort == "date" and manifest["kind"] != "writing":
+    if sort == "date" and manifest["kind"] in {"piece", "collection"}:
         # Media order on the page: capture date, then position. Default is
         # position only.
         lines.append('sort = "date"')
@@ -145,6 +146,13 @@ def build_front_matter(
         ):
             if row.get(key):
                 lines.append(f"{key} = {toml_string(row[key])}")
+    if manifest["kind"] == "playlist":
+        # Validated by write_playlist. A playlist has no [[resources]], so
+        # source is still a top-level key here. Hugo reserves url.
+        lines.append(f"source = {toml_string(manifest['source'])}")
+        for track in manifest["tracks"]:
+            lines += ["", "[[tracks]]"]
+            lines += [f"{k} = {toml_string(v)}" for k, v in track.items()]
     lines.append("+++")
     return "\n".join(lines) + "\n"
 
@@ -226,6 +234,43 @@ def write_writing(package: Path, manifest: dict, bundle_dir: Path) -> None:
     if body.lstrip().startswith(("+++", "---")):
         raise ValueError("the body must not have front matter; put it in manifest.toml")
     page = build_front_matter(manifest, [], None) + "\n" + body.lstrip("\n")
+    (bundle_dir / "index.md").write_text(page, encoding="utf-8")
+
+
+def https_url(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    parts = urlsplit(value)
+    return parts.scheme == "https" and bool(parts.netloc)
+
+
+TRACK_KEYS = ("title", "artist", "album", "isrc", "url")
+
+
+def write_playlist(package: Path, manifest: dict, bundle_dir: Path) -> None:
+    # A playlist upload is manifest.toml only: the link and the track list.
+    extra = [p.name for p in visible_files(package) if p.name != "manifest.toml"]
+    if extra:
+        raise ValueError(f"a playlist takes no other files: {', '.join(extra)}")
+    if not https_url(manifest.get("source")):
+        raise ValueError("a playlist needs source, the https link of the playlist")
+    tracks = manifest.get("tracks")
+    if not isinstance(tracks, list) or not tracks:
+        raise ValueError("a playlist needs [[tracks]] with title and artist")
+    clean = []
+    for number, track in enumerate(tracks, 1):
+        if not isinstance(track, dict):
+            raise ValueError(f"track {number} must be a table")
+        unknown = set(track) - set(TRACK_KEYS)
+        if unknown:
+            raise ValueError(f"track {number}: unknown keys {', '.join(unknown)}")
+        row = {k: str(track[k]).strip() for k in TRACK_KEYS if k in track}
+        if not row.get("title") or not row.get("artist"):
+            raise ValueError(f"track {number} needs title and artist")
+        if "url" in row and not https_url(row["url"]):
+            raise ValueError(f"track {number}: url must be an https link")
+        clean.append({k: v for k, v in row.items() if v})
+    page = build_front_matter(manifest | {"tracks": clean}, [], None)
     (bundle_dir / "index.md").write_text(page, encoding="utf-8")
 
 
@@ -535,6 +580,8 @@ def publish_bundle(package: Path) -> None:
     try:
         if kind == "writing":
             write_writing(package, manifest, staging)
+        elif kind == "playlist":
+            write_playlist(package, manifest, staging)
         else:
             published = (
                 Published(ORIGINALS / replace / slug, old_bundle)

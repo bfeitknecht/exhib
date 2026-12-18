@@ -19,7 +19,13 @@ IMAGE_EXTS = {
 }
 VIDEO_EXTS = {".mov", ".mp4", ".m4v", ".3gp", ".mkv", ".webm"}
 # Upload kind -> Hugo section directory.
-SECTIONS = {"piece": "pieces", "collection": "collections", "writing": "writings"}
+SECTIONS = {
+    "piece": "pieces",
+    "collection": "collections",
+    "writing": "writings",
+    "playlist": "playlists",
+}
+# The kinds the manifest editor makes. A playlist comes from `exhib playlist`.
 KINDS = ("collection", "piece", "writing")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 

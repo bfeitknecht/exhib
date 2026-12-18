@@ -1,0 +1,27 @@
+{{/* A playlist: the track list from the manifest and one link that opens
+     it in the listener's own service. Lab86 makes a new share page for each
+     visit, so the link does not expire. */}}
+{{ define "main" }}
+<main class="writing-page playlist-page" id="playlist-main">
+  <header class="page-intro">
+    <h1>{{ .Title }}</h1>
+    <time datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "2006-01-02" }}</time>
+    {{ with .Description }}<p>{{ . | markdownify }}</p>{{ end }}
+    {{ partial "listing/tags.html" . }}
+  </header>
+  {{ with .Params.source }}
+  <nav class="playlist-links" aria-label="Listen">
+    <a href="https://music.lab86.io/api/shortcut?url={{ . | urlquery }}&amp;redirect=1" rel="noopener">open in your app</a>
+    <a href="{{ . }}" rel="noopener">source</a>
+  </nav>
+  {{ end }}
+  <ol class="track-list">
+    {{- range .Params.tracks }}
+    <li>
+      <span class="track-title">{{ with .url }}<a href="{{ . }}" rel="noopener">{{ end }}{{ .title }}{{ with .url }}</a>{{ end }}</span>
+      <span class="track-artist">{{ .artist }}</span>
+    </li>
+    {{- end }}
+  </ol>
+</main>
+{{ end }}
