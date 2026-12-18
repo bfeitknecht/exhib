@@ -82,7 +82,8 @@ img.lq {
 .archive,
 .collection-page,
 .piece-page,
-.writing-page {
+.writing-page,
+.playlist-page {
   width: 100%;
   max-width: 100rem;
   margin-inline: auto;
@@ -262,26 +263,66 @@ img.lq {
   margin-bottom: 0;
 }
 /* ── Playlists ── */
-.playlist-links {
-  display: flex;
-  gap: 1.5rem;
+.playlist-cover {
+  width: min(100%, 32rem);
+  aspect-ratio: var(--image-ratio, 1);
   margin-bottom: 2rem;
-  font: 400 0.9rem/1.4 var(--mono);
+}
+.playlist-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .track-list {
   max-width: 46rem;
   margin: 0;
-  padding-left: 2.5ch;
+  padding-left: 3.5ch;
   font-size: 1.05rem;
-  line-height: 1.7;
+  line-height: 1.5;
+}
+.track-list li {
+  padding-block: 0.3rem;
 }
 .track-list li::marker {
   color: var(--muted);
   font: 400 0.8rem var(--mono);
 }
-.track-artist {
-  margin-left: 0.75ch;
+.track-title {
+  font-weight: 700;
+}
+.track-artist,
+.track-album {
   color: var(--muted);
+}
+.track-artist::before {
+  content: " \2014  ";
+}
+.track-album {
+  display: block;
+  font: 400 0.8rem/1.4 var(--mono);
+}
+.playlist-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.5rem 2.5rem;
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--muted);
+}
+/* A QR code needs dark modules on a light ground, in dark mode too. */
+.playlist-qr {
+  width: 10rem;
+  height: 10rem;
+  padding: 0.5rem;
+  background: #fff;
+}
+.playlist-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font: 400 0.9rem/1.4 var(--mono);
 }
 /* ── Collection grid & video placeholders ── */
 .collection-grid {

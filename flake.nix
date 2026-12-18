@@ -47,6 +47,7 @@
             (treefmt pkgs)
             pkgs.ruff
             pkgs.hugo
+            pkgs.qrencode
             pkgs.uv
             pkgs.python3
             pkgs.kubectl

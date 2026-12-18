@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import base64
 import filecmp
 import gzip
+import json
 import os
 import shutil
+import subprocess
 import time
 import tomllib
+import zlib
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -123,6 +127,11 @@ def build_front_matter(
             ):
                 raise ValueError("thumbnail_focus must be [x, y] in percent (0-100)")
             lines.append(f"thumbnail_focus = [{round(focus[0])}, {round(focus[1])}]")
+    if manifest["kind"] == "playlist":
+        # Validated by write_playlist. Hugo reserves url, so: source.
+        for key in ("source", "share"):
+            if manifest.get(key):
+                lines.append(f"{key} = {toml_string(manifest[key])}")
     for row in media_rows:
         lines += [
             "",
@@ -147,9 +156,6 @@ def build_front_matter(
             if row.get(key):
                 lines.append(f"{key} = {toml_string(row[key])}")
     if manifest["kind"] == "playlist":
-        # Validated by write_playlist. A playlist has no [[resources]], so
-        # source is still a top-level key here. Hugo reserves url.
-        lines.append(f"source = {toml_string(manifest['source'])}")
         for track in manifest["tracks"]:
             lines += ["", "[[tracks]]"]
             lines += [f"{k} = {toml_string(v)}" for k, v in track.items()]
@@ -247,13 +253,73 @@ def https_url(value: object) -> bool:
 TRACK_KEYS = ("title", "artist", "album", "isrc", "url")
 
 
-def write_playlist(package: Path, manifest: dict, bundle_dir: Path) -> None:
-    # A playlist upload is manifest.toml only: the link and the track list.
-    extra = [p.name for p in visible_files(package) if p.name != "manifest.toml"]
+AUDIOPOLY = "https://audiopoly.0xbf.ch/"
+# Keys of a track in an audiopoly share link (audiopoly README).
+SHARE_KEYS = ("title", "artist", "album", "isrc")
+QR = "qr.svg"
+
+
+def share_link(name: str, source: str | None, tracks: list[dict]) -> str:
+    """The audiopoly link that carries the playlist in its fragment.
+
+    Format (fixed by audiopoly): #v1.<base64url, no padding, of raw DEFLATE
+    of the UTF-8 JSON {name, source?, tracks: [{title, artist, album?, isrc?}]}>.
+    """
+    data: dict = {"name": name}
+    if source:
+        data["source"] = source
+    data["tracks"] = [{k: t[k] for k in SHARE_KEYS if t.get(k)} for t in tracks]
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    packer = zlib.compressobj(9, zlib.DEFLATED, -15)
+    raw = packer.compress(text.encode()) + packer.flush()
+    return AUDIOPOLY + "#v1." + base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def write_qr(link: str, target: Path) -> bool:
+    """Write the QR code of link as SVG. False if it does not fit in one."""
+    if not shutil.which("qrencode"):
+        print("qrencode is missing: the playlist gets no QR code", flush=True)
+        return False
+    done = subprocess.run(
+        [
+            "qrencode",
+            "-t",
+            "SVG",
+            "--svg-path",
+            "-m",
+            "2",
+            "-l",
+            "L",
+            "-o",
+            str(target),
+            link,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode:
+        # Too long for the largest QR code (about 2.9 KB): link only.
+        print(f"No QR code: {done.stderr.strip()}", flush=True)
+        target.unlink(missing_ok=True)
+    return not done.returncode
+
+
+def write_playlist(
+    package: Path, manifest: dict, bundle_dir: Path, published: Published | None
+) -> None:
+    # A playlist upload is manifest.toml, the track list, and at most one
+    # cover image.
+    files = [p for p in visible_files(package) if p.name != "manifest.toml"]
+    covers = [p for p in files if media_type(p) == "image"]
+    extra = [p.name for p in files if p not in covers]
     if extra:
-        raise ValueError(f"a playlist takes no other files: {', '.join(extra)}")
-    if not https_url(manifest.get("source")):
-        raise ValueError("a playlist needs source, the https link of the playlist")
+        raise ValueError(f"a playlist takes only one cover image: {', '.join(extra)}")
+    if len(covers) > 1:
+        raise ValueError("a playlist takes at most one cover image")
+    source = manifest.get("source")
+    if source is not None and not https_url(source):
+        raise ValueError("source must be the https link of the playlist")
     tracks = manifest.get("tracks")
     if not isinstance(tracks, list) or not tracks:
         raise ValueError("a playlist needs [[tracks]] with title and artist")
@@ -270,8 +336,23 @@ def write_playlist(package: Path, manifest: dict, bundle_dir: Path) -> None:
         if "url" in row and not https_url(row["url"]):
             raise ValueError(f"track {number}: url must be an https link")
         clean.append({k: v for k, v in row.items() if v})
-    page = build_front_matter(manifest | {"tracks": clean}, [], None)
-    (bundle_dir / "index.md").write_text(page, encoding="utf-8")
+    share = share_link(str(manifest["title"]), source, clean)
+    manifest = manifest | {"tracks": clean, "share": share}
+    # The QR code is a resource like the cover. role = "qr" keeps it out of
+    # the media (sorted-media.html).
+    qr = [
+        {"file": QR, "title": "QR code", "position": 0, "kind": "image", "role": "qr"}
+    ]
+    if not write_qr(share, bundle_dir / QR):
+        qr = []
+    if covers:
+        cover = [{"file": covers[0].name, "title": manifest["title"]}]
+        write_media_bundle(
+            package, manifest | {"media": cover}, bundle_dir, published, qr
+        )
+    else:
+        page = build_front_matter(manifest, qr, None)
+        (bundle_dir / "index.md").write_text(page, encoding="utf-8")
 
 
 # cwebp needs up to 0.8 GB for 35 Mpx (docs/manual.md 6.1). Larger images, and
@@ -415,6 +496,7 @@ def write_media_bundle(
     manifest: dict,
     bundle_dir: Path,
     published: Published | None = None,
+    extra_rows: list[dict] | None = None,
 ) -> None:
     kind = manifest["kind"]
     media = manifest.get("media")
@@ -519,9 +601,10 @@ def write_media_bundle(
         thumbnail = source_to_output.get(Path(str(thumbnail_source)).name)
         if not thumbnail:
             raise ValueError("thumbnail must refer to a listed media file")
-    page_file = bundle_dir / ("index.md" if kind == "piece" else "_index.md")
+    page_file = bundle_dir / ("_index.md" if kind == "collection" else "index.md")
     page_file.write_text(
-        build_front_matter(manifest, rows, thumbnail), encoding="utf-8"
+        build_front_matter(manifest, rows + (extra_rows or []), thumbnail),
+        encoding="utf-8",
     )
 
 
@@ -580,15 +663,16 @@ def publish_bundle(package: Path) -> None:
     try:
         if kind == "writing":
             write_writing(package, manifest, staging)
-        elif kind == "playlist":
-            write_playlist(package, manifest, staging)
         else:
             published = (
                 Published(ORIGINALS / replace / slug, old_bundle)
                 if replace and old_bundle
                 else None
             )
-            write_media_bundle(package, manifest, staging, published)
+            if kind == "playlist":
+                write_playlist(package, manifest, staging, published)
+            else:
+                write_media_bundle(package, manifest, staging, published)
         shutil.copytree(
             package,
             original_pending,

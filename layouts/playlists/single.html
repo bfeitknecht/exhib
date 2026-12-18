@@ -1,27 +1,42 @@
-{{/* A playlist: the track list from the manifest and one link that opens
-     it in the listener's own service. Lab86 makes a new share page for each
-     visit, so the link does not expire. */}}
+{{/* A playlist: optional cover, the track list from the manifest, then the
+     share block. The audiopoly link carries the whole playlist in its
+     fragment, so it never expires. The listener picks a service there,
+     signs in and imports the playlist. */}}
 {{ define "main" }}
-<main class="writing-page playlist-page" id="playlist-main">
+{{ $media := partial "media/media-view.html" . }}
+<main class="playlist-page" id="playlist-main">
+  {{ with $media }}{{ with index . 0 }}
+  <div class="playlist-cover" style="--image-ratio: {{ .ratio }};">
+    {{ partial "media/img.html" (dict "image" .item "page" $ "alt" $.Title "sizes" "(max-width: 48rem) 100vw, 32rem" "eager" true) }}
+  </div>
+  {{ end }}{{ end }}
   <header class="page-intro">
     <h1>{{ .Title }}</h1>
     <time datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "2006-01-02" }}</time>
     {{ with .Description }}<p>{{ . | markdownify }}</p>{{ end }}
     {{ partial "listing/tags.html" . }}
   </header>
-  {{ with .Params.source }}
-  <nav class="playlist-links" aria-label="Listen">
-    <a href="https://music.lab86.io/api/shortcut?url={{ . | urlquery }}&amp;redirect=1" rel="noopener">open in your app</a>
-    <a href="{{ . }}" rel="noopener">source</a>
-  </nav>
-  {{ end }}
   <ol class="track-list">
     {{- range .Params.tracks }}
     <li>
       <span class="track-title">{{ with .url }}<a href="{{ . }}" rel="noopener">{{ end }}{{ .title }}{{ with .url }}</a>{{ end }}</span>
       <span class="track-artist">{{ .artist }}</span>
+      {{- with .album }}<span class="track-album">{{ . }}</span>{{ end }}
     </li>
     {{- end }}
   </ol>
+  {{ with .Params.share }}
+  {{ $share := . }}
+  <footer class="playlist-share">
+    {{ with $.Resources.GetMatch "qr.svg" }}<img class="playlist-qr" src="{{ .RelPermalink }}" alt="QR code of the audiopoly link" width="160" height="160">{{ end }}
+    <nav class="playlist-links" aria-label="Listen">
+      <a href="{{ $share }}" rel="noopener">audiopoly</a>
+      {{- range slice (slice "spotify" "Spotify") (slice "tidal" "TIDAL") (slice "youtube" "YouTube Music") }}
+      <a href="{{ replace $share "/#" (printf "/?to=%s#" (index . 0)) }}" rel="noopener">{{ index . 1 }}</a>
+      {{- end }}
+      {{ with $.Params.source }}<a href="{{ . }}" rel="noopener">source</a>{{ end }}
+    </nav>
+  </footer>
+  {{ end }}
 </main>
 {{ end }}

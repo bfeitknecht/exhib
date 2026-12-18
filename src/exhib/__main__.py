@@ -14,7 +14,7 @@ On the owner's machine:
 
 - ``exhib edit [folder] [--port N] [--no-browser]``  the manifest editor on
   ``uploads/`` (``just manifest``).
-- ``exhib playlist <url> <folder>``  write the manifest of a public playlist
+- ``exhib playlist <link> <folder>``  write the manifest of a playlist from an audiopoly share link
   (``just playlist``).
 """
 

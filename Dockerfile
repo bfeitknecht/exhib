@@ -16,7 +16,7 @@ ARG SWS_VERSION=2.44.4
 # BuildKit sets TARGETARCH per platform. A default here overrides it.
 ARG TARGETARCH
 # Hugo extended is glibc-linked. gcompat and libstdc++ let it run on musl.
-RUN apk add --no-cache ca-certificates gcompat libstdc++ ffmpeg libheif-tools libwebp-tools exiftool wget tar \
+RUN apk add --no-cache ca-certificates gcompat libstdc++ ffmpeg libheif-tools libwebp-tools exiftool libqrencode-tools wget tar \
  && case "${TARGETARCH}" in \
       amd64) HUGO_ARCH=amd64 HUGO_SHA256=b05a8b1bb32e36b4e87e83b9f3ea26ccb1376c52385b9e9b919ddcf4832ad57f SWS_ARCH=x86_64-unknown-linux-musl SWS_SHA256=96b70fbe509f5f1daf02cd641248df8d0b9301d998b4d26a650d799fff1cb740 ;; \
       arm64) HUGO_ARCH=arm64 HUGO_SHA256=a8b0618de7db91fddc5f865ad85a45e50722452a09b988a6b74c569ac6b5b931 SWS_ARCH=aarch64-unknown-linux-musl SWS_SHA256=9a83cac3e44ca536c33afb60e70d24adfcea409a443a9c984bdb90ae87b87bf6 ;; \

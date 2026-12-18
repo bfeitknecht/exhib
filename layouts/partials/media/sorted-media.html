@@ -12,7 +12,7 @@
 {{- $rest := slice -}}
 {{- range .Resources -}}
   {{- $isVideo := eq .ResourceType "video" -}}
-  {{- $isImage := and (eq .ResourceType "image") (ne .Params.role "poster") (ne .Params.role "preview") (not (findRE `\.[0-9a-f]{8}\.w\d+\.webp$` .Name 1)) -}}
+  {{- $isImage := and (eq .ResourceType "image") (ne .Params.role "poster") (ne .Params.role "preview") (ne .Params.role "qr") (not (findRE `\.[0-9a-f]{8}\.w\d+\.webp$` .Name 1)) -}}
   {{- if or $isVideo $isImage -}}
     {{- $date := false -}}
     {{- if $byDate -}}

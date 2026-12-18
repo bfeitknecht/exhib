@@ -4,11 +4,13 @@
 {{- $preview := true -}}
 {{- if reflect.IsMap . -}}{{- $page = .page -}}{{- $preview = .preview -}}{{- end -}}
 {{- $isCollection := eq $page.Kind "section" -}}
-{{- $isWriting := or (in (slice "writings" "playlists") $page.Section) (not $preview) -}}
+{{- $isWriting := or (eq $page.Section "writings") (not $preview) -}}
+{{- if eq $page.Section "playlists" -}}{{- $isWriting = not (partial "media/sorted-media.html" $page) -}}{{- end -}}
 {{- $useMosaic := and $isCollection (not $page.Params.thumbnail) -}}
 <article class="item-card">
   {{- if $isWriting }}
-  {{/* Writings, playlists and text-only cards: title, date and description only. */}}
+  {{/* Writings, playlists without a cover and text-only cards: title, date
+       and description only. */}}
   {{- else if $useMosaic }}{{/* Mosaic of the first nine images in gallery order.
          Each cell links to the fullscreen overlay of that image. */}}
     {{- $images := slice }}
