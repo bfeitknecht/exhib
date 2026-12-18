@@ -18,8 +18,8 @@ ARG TARGETARCH
 # Hugo extended is glibc-linked. gcompat and libstdc++ let it run on musl.
 RUN apk add --no-cache ca-certificates gcompat libstdc++ ffmpeg libheif-tools libwebp-tools exiftool wget tar \
  && case "${TARGETARCH}" in \
-      amd64) HUGO_ARCH=amd64 HUGO_SHA256=841a5462853aefc9942e4de1e8a5d75584b6a5181941e6ad3f1d745190e03cd8 SWS_ARCH=x86_64-unknown-linux-musl SWS_SHA256=d97a9c74be2e547c80669bcf797c1254fb3d4bac92600967081dc60f594ce30a ;; \
-      arm64) HUGO_ARCH=arm64 HUGO_SHA256=6f57f13bc47c000c0d36c7f5a446d6c06f7956d8e102cc2a13735e0c0225b2d2 SWS_ARCH=aarch64-unknown-linux-musl SWS_SHA256=92122a4006e2d7c8dfd6525809fe266e220c7a047c98739566506614f0f16edd ;; \
+      amd64) HUGO_ARCH=amd64 HUGO_SHA256=b05a8b1bb32e36b4e87e83b9f3ea26ccb1376c52385b9e9b919ddcf4832ad57f SWS_ARCH=x86_64-unknown-linux-musl SWS_SHA256=96b70fbe509f5f1daf02cd641248df8d0b9301d998b4d26a650d799fff1cb740 ;; \
+      arm64) HUGO_ARCH=arm64 HUGO_SHA256=a8b0618de7db91fddc5f865ad85a45e50722452a09b988a6b74c569ac6b5b931 SWS_ARCH=aarch64-unknown-linux-musl SWS_SHA256=9a83cac3e44ca536c33afb60e70d24adfcea409a443a9c984bdb90ae87b87bf6 ;; \
       *) echo "Unsupported TARGETARCH=${TARGETARCH}" >&2; exit 1 ;; \
     esac \
  && wget -q "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_linux-${HUGO_ARCH}.tar.gz" -O /tmp/hugo.tar.gz \
