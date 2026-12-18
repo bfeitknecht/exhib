@@ -20,7 +20,7 @@ manifest folder="uploads" *flags:
     exec uv run --quiet --project "{{ justfile_directory() }}" \
       exhib edit "$(cd "$FOLDER" && pwd)" {{ flags }}
 
-# Write the manifest of a playlist from an audiopoly share link. Run again to update the tracks.
+# Write the manifest of a playlist from an polyphony share link. Run again to update the tracks.
 playlist link folder:
     #!/usr/bin/env bash
     set -euo pipefail

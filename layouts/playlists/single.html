@@ -1,5 +1,5 @@
 {{/* A playlist: optional cover, the track list from the manifest, then the
-     share block. The audiopoly link carries the whole playlist in its
+     share block. The polyphony link carries the whole playlist in its
      fragment, so it never expires. The listener picks a service there,
      signs in and imports the playlist. */}}
 {{ define "main" }}
@@ -28,9 +28,9 @@
   {{ with .Params.share }}
   {{ $share := . }}
   <footer class="playlist-share">
-    {{ with $.Resources.GetMatch "qr.svg" }}<img class="playlist-qr" src="{{ .RelPermalink }}" alt="QR code of the audiopoly link" width="160" height="160">{{ end }}
+    {{ with $.Resources.GetMatch "qr.svg" }}<img class="playlist-qr" src="{{ .RelPermalink }}" alt="QR code of the polyphony link" width="160" height="160">{{ end }}
     <nav class="playlist-links" aria-label="Listen">
-      <a href="{{ $share }}" rel="noopener">audiopoly</a>
+      <a href="{{ $share }}" rel="noopener">polyphony</a>
       {{- range slice (slice "spotify" "Spotify") (slice "tidal" "TIDAL") (slice "youtube" "YouTube Music") }}
       <a href="{{ replace $share "/#" (printf "/?to=%s#" (index . 0)) }}" rel="noopener">{{ index . 1 }}</a>
       {{- end }}

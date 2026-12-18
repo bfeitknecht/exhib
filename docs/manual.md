@@ -266,12 +266,12 @@ The editor (`just manifest`) has a body text area for writings. You can write th
 
 ## 5.1 Playlists
 
-A playlist page shows an optional cover, the track list and a share block: a QR code and links to audiopoly (audiopoly.0xbf.ch), one per service (Spotify, TIDAL, YouTube Music), plus the source link. The audiopoly link carries the whole playlist in its `#` fragment, so it never expires and nothing is stored. The listener picks a service there, signs in and imports the playlist. Playlists show in the home feed (with the cover as the card image, else text only), in `/playlists/`, in `/tags/` and in the RSS and Atom feeds.
+A playlist page shows an optional cover, the track list and a share block: a QR code and links to polyphony (polyphony.0xbf.ch), one per service (Spotify, TIDAL, YouTube Music), plus the source link. The polyphony link carries the whole playlist in its `#` fragment, so it never expires and nothing is stored. The listener picks a service there, signs in and imports the playlist. Playlists show in the home feed (with the cover as the card image, else text only), in `/playlists/`, in `/tags/` and in the RSS and Atom feeds.
 
-Share the playlist in audiopoly and copy the link. Then write the manifest:
+Share the playlist in polyphony and copy the link. Then write the manifest:
 
 ```nu
-just playlist "https://audiopoly.0xbf.ch/#v1.…" uploads/night-drive
+just playlist "https://polyphony.0xbf.ch/#v1.…" uploads/night-drive
 just upload uploads/night-drive
 ```
 
@@ -294,7 +294,7 @@ source = "https://open.spotify.com/playlist/<id>" # optional
 title = "Song one"
 artist = "Artist A"
 album = "Album"       # optional
-isrc = "USAAA0000001" # optional: exact match in audiopoly
+isrc = "USAAA0000001" # optional: exact match in polyphony
 url = "https://open.spotify.com/track/<id>" # optional: links the title
 ```
 
@@ -302,7 +302,7 @@ Rules:
 
 - The folder holds `manifest.toml` and at most one image (the cover). Other files fail the upload. The cover is converted like any image.
 - `source` and a track `url` must be `https` links. Each track needs `title` and `artist`. Other track keys fail the upload.
-- The processor builds the audiopoly link and its QR code (`qr.svg`, with `qrencode`). A QR code holds about 2.9 KB: a long playlist gets the links only.
+- The processor builds the polyphony link and its QR code (`qr.svg`, with `qrencode`). A QR code holds about 2.9 KB: a long playlist gets the links only.
 - The manifest editor and the web editor do not edit playlists. Edit `manifest.toml` in a text editor.
 
 ## 6. Make it go live
@@ -431,7 +431,7 @@ Upload path, step by step:
 3. **Validate** (`exhib/bundle.py: read_manifest`, `publish_bundle`). Slug format, `kind`, `title`, TOML datetime `date`, no existing `/data/originals/<kind>/<slug>`.
 4. **Write the bundle** in `/data/content/<section>/<slug>/`:
    - Writing (`write_writing`): checks the one `.md` body, then writes `index.md` = front matter from the manifest + body.
-   - Playlist (`write_playlist`): checks `source` and the `[[tracks]]`, builds the audiopoly share link and `qr.svg`, converts the cover (if any) like a piece, then writes `index.md` with the tracks in the front matter.
+   - Playlist (`write_playlist`): checks `source` and the `[[tracks]]`, builds the polyphony share link and `qr.svg`, converts the cover (if any) like a piece, then writes `index.md` with the tracks in the front matter.
    - Collection or piece (`write_media_bundle`): converts each file (`exhib/media.py`) into a scratch dir `.converted/`, then writes `_index.md` (collection) or `index.md` (piece).
      - Images: `cwebp -lossless -exact -m 4 -q 50` to WebP (the pixels are exact at any effort; this one is faster than `-m 6` and not larger). HEIC/HEIF decode first with `heif-convert`; AVIF via `ffmpeg`. Then `exhib/metadata.py` replaces all metadata with the kept set from the source (camera, lens, exposure, flash, dates, GPS, orientation, ICC profile) and adds XMP City and Country from the GPS (`exhib/places.py`, offline GeoNames table).
      - Video: `ffmpeg` to WebM. Quality-targeted VP9 (`-crf 32 -b:v 0 -deadline good -cpu-used 4 -row-mt 1`): camera footage defeats lossless compression, and a 10 MB clip became 550 MB. The long side is capped at 1920 px (never upscaled; current phone clips are 1080p, so nothing is scaled). 10-bit HLG sources stay 10-bit VP9, so HDR clips keep their look; 8-bit sources become `yuv420p`. Only the first decodable audio track is mapped: phone clips carry audio tracks with no decoder (Apple spatial sound, `apac`), sometimes first. Opus 128k audio, metadata kept. Poster: frame at 1 s (falls back to frame 0) from the converted WebM, to lossless WebP, with its orientation reset so its dimensions match the served pixels.

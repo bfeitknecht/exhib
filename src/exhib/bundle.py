@@ -253,16 +253,16 @@ def https_url(value: object) -> bool:
 TRACK_KEYS = ("title", "artist", "album", "isrc", "url")
 
 
-AUDIOPOLY = "https://audiopoly.0xbf.ch/"
-# Keys of a track in an audiopoly share link (audiopoly README).
+POLYPHONY = "https://polyphony.0xbf.ch/"
+# Keys of a track in an polyphony share link (polyphony README).
 SHARE_KEYS = ("title", "artist", "album", "isrc")
 QR = "qr.svg"
 
 
 def share_link(name: str, source: str | None, tracks: list[dict]) -> str:
-    """The audiopoly link that carries the playlist in its fragment.
+    """The polyphony link that carries the playlist in its fragment.
 
-    Format (fixed by audiopoly): #v1.<base64url, no padding, of raw DEFLATE
+    Format (fixed by polyphony): #v1.<base64url, no padding, of raw DEFLATE
     of the UTF-8 JSON {name, source?, tracks: [{title, artist, album?, isrc?}]}>.
     """
     data: dict = {"name": name}
@@ -272,7 +272,7 @@ def share_link(name: str, source: str | None, tracks: list[dict]) -> str:
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     packer = zlib.compressobj(9, zlib.DEFLATED, -15)
     raw = packer.compress(text.encode()) + packer.flush()
-    return AUDIOPOLY + "#v1." + base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+    return POLYPHONY + "#v1." + base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
 
 
 def write_qr(link: str, target: Path) -> bool:
