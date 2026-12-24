@@ -1,6 +1,6 @@
 # exhib manual
 
-How to use the gallery library, make collections, pieces, writings and playlists, and make them go live.
+How to use the gallery library, make series, pieces, writings and playlists, and make them go live.
 Commands are nushell. The `just` recipes set `KUBECONFIG` to `../infra/kubeconfig` (the infra repo root, next to this repo); this overrides `$env.KUBECONFIG`. Raw `kubectl` commands below need the same: `$env.KUBECONFIG = ("../infra/kubeconfig" | path expand)` from the exhib repo root.
 
 Short form:
@@ -20,12 +20,12 @@ The library is the PVC `exhib-site`, mounted at `/data` in the pod. The image ho
 ├── incoming/      upload inbox; the processor polls it every 3 s
 │   └── .failed-*  uploads that failed; kept for inspection
 ├── content/       live Hugo content tree (page bundles); source of truth for the site
-│   ├── collections/<slug>/_index.md + converted media
+│   ├── series/<slug>/_index.md + converted media
 │   ├── pieces/<slug>/index.md + converted media
 │   ├── writings/<slug>/index.md
 │   └── playlists/<slug>/index.md
 ├── originals/     private copies of every upload, never served
-│   ├── collection/<slug>/
+│   ├── series/<slug>/
 │   ├── piece/<slug>/
 │   ├── writing/<slug>/
 │   └── playlist/<slug>/
@@ -38,7 +38,7 @@ What lives where:
 | Thing                                   | Lives in                  | Goes live by                     |
 | --------------------------------------- | ------------------------- | -------------------------------- |
 | Templates, CSS, JS, processor, sws.toml | this repo, baked in image | `v*` tag, CI push, Keel restart  |
-| Collections, pieces, writings           | PVC `/data/content`       | `just upload` (no tag, no image) |
+| Series, pieces, writings                | PVC `/data/content`       | `just upload` (no tag, no image) |
 | Originals                               | PVC `/data/originals`     | never served                     |
 
 Important: the repo `content/` directory seeds `/data/content` **only on first boot, when `/data/content` is empty**. After that, edits to repo `content/` do not reach production. The PVC is the source of truth for content.
@@ -77,12 +77,12 @@ upright JPEGs (HEIC too), made on the server.
 
 Every item is one folder. The folder name is the URL slug. Use lowercase letters, digits and hyphens (`evening-walks`, `2026-11`). The folder holds `manifest.toml` and the source files:
 
-| Kind         | Source files                      | URL                    |
-| ------------ | --------------------------------- | ---------------------- |
-| `collection` | images and videos                 | `/collections/<slug>/` |
-| `piece`      | one image or video                | `/pieces/<slug>/`      |
-| `writing`    | exactly one `.md` file (the body) | `/writings/<slug>/`    |
-| `playlist`   | at most one image (the cover)     | `/playlists/<slug>/`   |
+| Kind       | Source files                      | URL                  |
+| ---------- | --------------------------------- | -------------------- |
+| `series`   | images and videos                 | `/series/<slug>/`    |
+| `piece`    | one image or video                | `/pieces/<slug>/`    |
+| `writing`  | exactly one `.md` file (the body) | `/writings/<slug>/`  |
+| `playlist` | at most one image (the cover)     | `/playlists/<slug>/` |
 
 Do not convert media. The processor does that.
 
@@ -117,45 +117,45 @@ It runs on your machine only and never talks to the cluster. It needs [uv](https
 
 On the page:
 
-- **Kind** (top right): collection, piece or writing. A new folder guesses: no media and one `.md` file is a writing, one media file a piece, else a collection.
+- **Kind** (top right): series, piece or writing. A new folder guesses: no media and one `.md` file is a writing, one media file a piece, else a series.
 - **Title, date, description, tags.** Date is `DD/MM/YYYY` (dots work too), time is 24h `HH:MM`, in the browser time zone (shown below the fields). **now** fills in the current minute. A click or Tab selects the whole field, so typing overwrites it; a second click places the caret. Type digits only: `15112026` gives `15/11/2026` and jumps to the time, `1830` gives `18:30`. Leaving a field pads it (`5/3/26` → `05/03/2026`, `930` → `09:30`). ↑/↓ step one day or minute; with Shift, one month or hour. Enter moves from date to time. The manifest stores local time with its offset, e.g. `2026-11-15T18:30:00+01:00`. Description is markdown. Tags: type and press Enter or comma; Backspace in the empty field removes the last one.
 - **Card**: live preview of the homepage card: cover or mosaic, title, date, rendered description, tags.
 - **Sort** (right of the media label): `position` or `date`. Saved as `sort`; `position` writes nothing.
-- **Media grid** (collection, piece): one tile per file, in position order. Badges show the `position` and `cover`. Excluded tiles are dimmed. Drag tiles to reorder. Click a tile to edit it.
-- **Item editor** (below the grid, after a click): large preview, title (empty means the file name), caption (optional, markdown), `position` (1 comes first; a number past the end means last), include, ← / → to move, and **cover** (collection only).
+- **Media grid** (series, piece): one tile per file, in position order. Badges show the `position` and `cover`. Excluded tiles are dimmed. Drag tiles to reorder. Click a tile to edit it.
+- **Item editor** (below the grid, after a click): large preview, title (empty means the file name), caption (optional, markdown), `position` (1 comes first; a number past the end means last), include, ← / → to move, and **cover** (series only).
 - **crop / rotate** (images only): opens the edit stage. ⟲ / ⟳ turn by 90°; the slider straightens by up to ±45° in 0.1° steps (double-click resets); the crop box drags and resizes (8 handles), `crop aspect` locks a ratio, `fit` crops away the empty corners of a straighten, `no crop` clears it. `Esc` or the button again leaves the edit stage. The tiles and the card show the edited picture. Videos cannot be edited (convert them first or rotate in the source).
 - **Cover**: press **cover** to make this item the homepage cover; press it again for the mosaic of the first nine images. Pressing it on another item moves the cover. A cover is always included. A video cover shows its poster on the site.
 - **Cover crop**: while the item is the cover, the large preview shows the card's 1:√2 frame. Drag it to choose the part shown on the card; the card preview follows. **center** resets it. An image with the card's aspect ratio has nothing to crop.
 - **Body** (writing): the text, saved to `body.md` (or to the one `.md` file already in the folder).
 - **save** (button or ⌘S): checks the values and writes `manifest.toml`. Errors show next to the button; nothing is written then. A ✓ shows when saved; any edit turns it back to `unsaved`. `[[media]]` tables (`file`, `title`, `caption`, `position`, `rotate`, `crop`) appear only if you excluded a file, changed the order, or set a title, caption or edit. `thumbnail_focus` appears only if the crop is not centered.
 
-Full flow for one collection:
+Full flow for one series:
 
 ```nu
 just manifest              # open bw from the list; set fields, cover, crop; ⌘S
 just upload uploads/bw
-just logs                  # wait for "Published collection bw"
+just logs                  # wait for "Published series bw"
 ```
 
 ### 2.2 Manifest keys
 
 ```toml
-kind = "collection"
+kind = "series"
 title = "Evening walks"
 date = 2026-11-07T18:30:00Z
 ```
 
-| Key               | Required | Meaning                                                                                                                              |
-| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `kind`            | yes      | `"collection"`, `"piece"` or `"writing"`                                                                                             |
-| `title`           | yes      | page title                                                                                                                           |
-| `date`            | yes      | TOML datetime (not a string). No zone means UTC. Sets feed order, newest first.                                                      |
-| `description`     | no       | markdown; shown in intro and cards, flattened in feeds and `<meta>`                                                                  |
-| `tags`            | no       | list of strings, e.g. `["evergrowing"]`. Use slug-like names.                                                                        |
-| `thumbnail`       | no       | collection only. File name of one source file. Without it, the card shows a mosaic.                                                  |
-| `sort`            | no       | collection and piece. `"position"` (default) or `"date"`. See below.                                                                 |
-| `thumbnail_focus` | no       | collection only, with `thumbnail`. Crop of the cover on the card: `[x, y]` in percent, as CSS `object-position`. Default `[50, 50]`. |
-| `[[media]]`       | no       | collection and piece. Per-file overrides. Without it, every supported file is included.                                              |
+| Key               | Required | Meaning                                                                                                                          |
+| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`            | yes      | `"series"`, `"piece"` or `"writing"`                                                                                             |
+| `title`           | yes      | page title                                                                                                                       |
+| `date`            | yes      | TOML datetime (not a string). No zone means UTC. Sets feed order, newest first.                                                  |
+| `description`     | no       | markdown; shown in intro and cards, flattened in feeds and `<meta>`                                                              |
+| `tags`            | no       | list of strings, e.g. `["evergrowing"]`. Use slug-like names.                                                                    |
+| `thumbnail`       | no       | series only. File name of one source file. Without it, the card shows a mosaic.                                                  |
+| `sort`            | no       | series and piece. `"position"` (default) or `"date"`. See below.                                                                 |
+| `thumbnail_focus` | no       | series only, with `thumbnail`. Crop of the cover on the card: `[x, y]` in percent, as CSS `object-position`. Default `[50, 50]`. |
+| `[[media]]`       | no       | series and piece. Per-file overrides. Without it, every supported file is included.                                              |
 
 Without `[[media]]`:
 
@@ -198,7 +198,7 @@ Supported media:
 - Images: `jpg jpeg png webp avif tif tiff heic heif`
 - Video: `mov mp4 m4v 3gp mkv webm`
 
-## 3. Collections
+## 3. Series
 
 Example, a monthly snapshot:
 
@@ -211,7 +211,7 @@ Example, a monthly snapshot:
 ```
 
 ```toml
-kind = "collection"
+kind = "series"
 title = "November 2026"
 date = 2026-11-30T12:00:00Z
 tags = ["evergrowing"]
@@ -220,7 +220,7 @@ thumbnail = "IMG_4002.HEIC"
 
 ## 4. Pieces
 
-Same as a collection, with `kind = "piece"`. The page shows the **first ordered** media item only. Use one file per piece folder.
+Same as a series, with `kind = "piece"`. The page shows the **first ordered** media item only. Use one file per piece folder.
 
 ```toml
 kind = "piece"
@@ -321,7 +321,7 @@ just upload path/to/2026-11
 just logs
 ```
 
-Success prints `Published collection 2026-11` (or `piece`, `writing`). The page is live at `https://gallery.0xbf.ch/collections/2026-11/`. No commit, tag or image build is needed.
+Success prints `Published series 2026-11` (or `piece`, `writing`). The page is live at `https://gallery.0xbf.ch/series/2026-11/`. No commit, tag or image build is needed.
 
 Video conversion is slow (lossless VP9 on the Pi). A minute of video can take many minutes. The site keeps serving the old build until the new build is complete.
 
@@ -372,11 +372,11 @@ publish. The rest of this section is the manual way.
 A slug can be uploaded once. A second upload with the same slug fails with `an item with this slug already exists`. To replace or delete, remove the bundle and the original, then rebuild:
 
 ```nu
-kubectl -n exhib exec deploy/exhib -- rm -rf /data/content/collections/2026-11 /data/originals/collection/2026-11
+kubectl -n exhib exec deploy/exhib -- rm -rf /data/content/series/2026-11 /data/originals/series/2026-11
 just rebuild
 ```
 
-Sections and original folders: `collections` / `collection`, `pieces` / `piece`, `writings` / `writing`, `playlists` / `playlist`. Then `just upload` the corrected folder if you replace it. Your local folder still holds `manifest.toml`, so `just manifest` reopens it with the old values.
+Sections and original folders: `series` / `series`, `pieces` / `piece`, `writings` / `writing`, `playlists` / `playlist`. Then `just upload` the corrected folder if you replace it. Your local folder still holds `manifest.toml`, so `just manifest` reopens it with the old values.
 
 A bundle with no upload original (seeded from the repo or added by hand) is replaced by an upload with the same slug.
 
@@ -408,7 +408,7 @@ Common reasons:
 - `date` written as a string (`"2026-11-07"`).
 - Slug with uppercase or underscores.
 - `thumbnail` names a file not in the upload.
-- No supported media in a collection or piece folder.
+- No supported media in a series or piece folder.
 - Writing: zero or several `.md` files, extra files, or front matter in the body.
 - `[[media]]` uses `weight` or `order` instead of `position`.
 
@@ -432,7 +432,7 @@ Upload path, step by step:
 4. **Write the bundle** in `/data/content/<section>/<slug>/`:
    - Writing (`write_writing`): checks the one `.md` body, then writes `index.md` = front matter from the manifest + body.
    - Playlist (`write_playlist`): checks `source` and the `[[tracks]]`, builds the polyphony share link and `qr.svg`, converts the cover (if any) like a piece, then writes `index.md` with the tracks in the front matter.
-   - Collection or piece (`write_media_bundle`): converts each file (`exhib/media.py`) into a scratch dir `.converted/`, then writes `_index.md` (collection) or `index.md` (piece).
+   - Series or piece (`write_media_bundle`): converts each file (`exhib/media.py`) into a scratch dir `.converted/`, then writes `_index.md` (series) or `index.md` (piece).
      - Images: `cwebp -lossless -exact -m 4 -q 50` to WebP (the pixels are exact at any effort; this one is faster than `-m 6` and not larger). HEIC/HEIF decode first with `heif-convert`; AVIF via `ffmpeg`. Then `exhib/metadata.py` replaces all metadata with the kept set from the source (camera, lens, exposure, flash, dates, GPS, orientation, ICC profile) and adds XMP City and Country from the GPS (`exhib/places.py`, offline GeoNames table).
      - Video: `ffmpeg` to WebM. Quality-targeted VP9 (`-crf 32 -b:v 0 -deadline good -cpu-used 4 -row-mt 1`): camera footage defeats lossless compression, and a 10 MB clip became 550 MB. The long side is capped at 1920 px (never upscaled; current phone clips are 1080p, so nothing is scaled). 10-bit HLG sources stay 10-bit VP9, so HDR clips keep their look; 8-bit sources become `yuv420p`. Only the first decodable audio track is mapped: phone clips carry audio tracks with no decoder (Apple spatial sound, `apac`), sometimes first. Opus 128k audio, metadata kept. Poster: frame at 1 s (falls back to frame 0) from the converted WebM, to lossless WebP, with its orientation reset so its dimensions match the served pixels.
      - Small copies (`exhib/variants.py`): after conversion, each image gets lossy WebP copies (480/960/1920/2880 px, q80) and a 24 px blur, named `<stem>.<hash>.w<width>.webp`. Templates link the copies; Hugo resizes nothing at build time.
@@ -449,7 +449,7 @@ Any error in steps 3 to 8 removes the bundle and pending original and parks the 
 
 `just rebuild` runs steps 7 and 8 only (`exhib rebuild`).
 
-Generated front matter for a collection with one image and one video. With `sort = "date"` the block also has `sort = "date"`; a video with a capture date gets `date = "…"` in its params:
+Generated front matter for a series with one image and one video. With `sort = "date"` the block also has `sort = "date"`; a video with a capture date gets `date = "…"` in its params:
 
 ```toml
 +++

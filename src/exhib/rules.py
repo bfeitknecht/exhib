@@ -21,13 +21,18 @@ VIDEO_EXTS = {".mov", ".mp4", ".m4v", ".3gp", ".mkv", ".webm"}
 # Upload kind -> Hugo section directory.
 SECTIONS = {
     "piece": "pieces",
-    "collection": "collections",
+    "series": "series",
     "writing": "writings",
     "playlist": "playlists",
 }
 # The kinds the manifest editor makes. A playlist comes from `exhib playlist`.
-KINDS = ("collection", "piece", "writing")
+KINDS = ("series", "piece", "writing")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+
+
+def current_kind(kind: str | None) -> str | None:
+    # Old uploads, drafts and queued replacement markers.
+    return "series" if kind == "collection" else kind
 
 
 def natural_key(name: str) -> list:

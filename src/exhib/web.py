@@ -43,7 +43,7 @@ from .editor import manifest
 from .editor.server import PAGE, Handler
 from .media import decode_upright
 from .paths import CONTENT, DATA, DRAFTS, INCOMING, ORIGINALS
-from .rules import SECTIONS
+from .rules import SECTIONS, current_kind
 
 PORT = int(os.environ.get("UPLOAD_PORT", "8081"))
 USER = os.environ.get("UPLOAD_USER", "bf")
@@ -68,7 +68,9 @@ def published_kind(slug: str) -> str | None:
 
 def draft_kind(folder: Path) -> str | None:
     try:
-        return tomllib.loads((folder / "manifest.toml").read_text())["kind"]
+        return current_kind(
+            tomllib.loads((folder / "manifest.toml").read_text())["kind"]
+        )
     except OSError, ValueError, KeyError:
         return None
 
@@ -96,7 +98,7 @@ def published_thumb(slug: str, kind: str) -> str | None:
     if kind == "writing":
         return None
     bundle = CONTENT / SECTIONS[kind] / slug
-    page = bundle / ("_index.md" if kind == "collection" else "index.md")
+    page = bundle / ("_index.md" if kind == "series" else "index.md")
     try:
         front = tomllib.loads(page.read_text(encoding="utf-8").split("+++")[1])
     except OSError, IndexError, ValueError:
@@ -460,7 +462,7 @@ class WebHandler(Handler):
         folder = self.folder()
         slug = folder.name
         data = tomllib.loads((folder / "manifest.toml").read_text())  # save first
-        if data.get("kind") not in KINDS:
+        if current_kind(data.get("kind")) not in KINDS:
             raise ValueError("manifest.toml has no valid kind")
         if data["kind"] != "writing" and not manifest.media_files(folder):
             raise ValueError("no media files")

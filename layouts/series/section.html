@@ -9,7 +9,7 @@
 {{ else }}
   {{ $media := partial "media/media-view.html" . }}
   {{ $page := . }}
-  <main class="collection-page" id="collection">
+  <main class="series-page" id="series">
     <header class="page-intro">
       <h1>{{ .Title }}</h1>
       <time datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "2006-01-02" }}</time>
@@ -17,9 +17,9 @@
       {{ partial "listing/tags.html" . }}
     </header>
     {{ if $media }}
-      <section class="collection-grid" id="gallery" aria-label="Collection media">
+      <section class="series-grid" id="gallery" aria-label="Series media">
         {{ range $media }}
-          <a class="collection-photo" href="#{{ .id }}" aria-label="View {{ .title }}">
+          <a class="series-photo" href="#{{ .id }}" aria-label="View {{ .title }}">
             {{ if .isVideo }}
               {{- with .item.Params.preview -}}{{- with $page.Resources.GetMatch . -}}<img src="{{ .RelPermalink }}" alt="" loading="lazy">{{- end -}}{{- else -}}<video autoplay muted loop playsinline preload="metadata"{{ with .poster }} poster="{{ partial "media/preview.html" (dict "image" .) }}"{{ end }} aria-hidden="true"><source src="{{ .item.RelPermalink }}" type="video/webm"></video>{{- end -}}
               <span class="preview-tap" aria-hidden="true"></span>
@@ -48,7 +48,7 @@
         </section>
       {{ end }}
     {{ else }}
-      <p class="empty-state">This collection has no media yet.</p>
+      <p class="empty-state">This series has no media yet.</p>
     {{ end }}
   </main>
 {{ end }}

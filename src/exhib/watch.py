@@ -16,7 +16,7 @@ import tomllib
 from pathlib import Path
 
 
-from .bundle import build_and_publish, fail_package, publish_bundle
+from .bundle import POLYPHONY, build_and_publish, fail_package, publish_bundle, write_qr
 from .media import orientation, turn_master_upright
 from .metadata import keep
 from .paths import APP, CONTENT, INCOMING, ORIGINALS, POLL_SECONDS, PUBLIC
@@ -24,15 +24,50 @@ from .rules import SECTIONS, media_type
 from .variants import digest, is_candidate, make_all, make_variants
 
 
-def main() -> None:
-    # Conversions use every CPU of the pod. SWS and the editor go first.
-    os.nice(10)
+def update_page(page: Path, text: str) -> None:
+    tmp = page.with_name("." + page.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(page)
+
+
+def prepare_library() -> None:
     for path in (INCOMING, CONTENT, ORIGINALS, PUBLIC):
         path.mkdir(parents=True, exist_ok=True)
     # On first boot, seed the persistent content tree from the repository.
     seed = APP / "content"
     if not any(CONTENT.iterdir()) and seed.is_dir():
         shutil.copytree(seed, CONTENT, dirs_exist_ok=True)
+    for old, new in (
+        (CONTENT / "collections", CONTENT / "series"),
+        (ORIGINALS / "collection", ORIGINALS / "series"),
+    ):
+        if old.exists():
+            if new.exists():
+                raise FileExistsError(f"Cannot merge {old} into {new}")
+            old.rename(new)
+    index = CONTENT / "series" / "_index.md"
+    if index.is_file():
+        text = index.read_text()
+        if 'title = "Collections"' in text:
+            update_page(
+                index, text.replace('title = "Collections"', 'title = "Series"', 1)
+            )
+    # Published playlists keep the old host in both the page and its QR code.
+    for page in CONTENT.glob("playlists/*/index.md"):
+        text = page.read_text()
+        old_host = 'share = "https://audiopoly.0xbf.ch/'
+        if old_host in text:
+            text = text.replace(old_host, f'share = "{POLYPHONY}', 1)
+            qr = page.with_name("qr.svg")
+            if qr.exists():
+                link = tomllib.loads(text.split("\n+++", 1)[0].removeprefix("+++"))[
+                    "share"
+                ]
+                tmp = qr.with_suffix(".tmp")
+                if not write_qr(link, tmp):
+                    raise ValueError(f"Cannot update {qr}")
+                tmp.replace(qr)
+            update_page(page, text)
     # A section added after the first boot still needs its index page, or
     # its link in the navigation leads nowhere until the first upload.
     for section in SECTIONS.values():
@@ -40,6 +75,12 @@ def main() -> None:
         if (seed / section / "_index.md").is_file() and not page.exists():
             page.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(seed / section / "_index.md", page)
+
+
+def main() -> None:
+    # Conversions use every CPU of the pod. SWS and the editor go first.
+    os.nice(10)
+    prepare_library()
     build_and_publish()
     while True:
         packages = sorted(

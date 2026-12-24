@@ -1,6 +1,6 @@
 """``exhib playlist LINK FOLDER``: write the manifest of a playlist.
 
-LINK is an polyphony share link (https://polyphony.0xbf.ch/#v1.…). Its
+LINK is a polyphony share link (https://polyphony.0xbf.ch/#v1.…). Its
 fragment holds the playlist: name, source link and tracks. Make it in
 polyphony: sign in, pick the playlist, share. This command reads the link
 only. It makes no network request.
@@ -26,10 +26,10 @@ USAGE = "usage: exhib playlist <polyphony-share-link> <folder>"
 
 
 def decode(link: str) -> dict:
-    """The playlist in an polyphony share link. Inverse of bundle.share_link."""
+    """The playlist in a polyphony share link. Inverse of bundle.share_link."""
     fragment = urlsplit(link).fragment
     if not fragment.startswith("v1."):
-        raise ValueError("not an polyphony share link (no #v1. fragment)")
+        raise ValueError("not a polyphony share link (no #v1. fragment)")
     payload = fragment[3:]
     try:
         raw = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))

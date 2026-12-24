@@ -21,7 +21,15 @@ import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..rules import KINDS, SLUG, humanize_stem, media_type, natural_key, toml_string
+from ..rules import (
+    KINDS,
+    SLUG,
+    current_kind,
+    humanize_stem,
+    media_type,
+    natural_key,
+    toml_string,
+)
 
 __all__ = ["KINDS", "SLUG", "media_type", "natural_key"]
 
@@ -243,12 +251,12 @@ def load_state(folder: Path) -> dict:
     by_name = {p.name: p for p in files}
     dates = capture_dates(files)
     body = body_file(folder)
-    kind = manifest.get("kind")
+    kind = current_kind(manifest.get("kind"))
     if kind not in KINDS:
         kind = (
             "writing"
             if not files and body.is_file()
-            else ("piece" if len(files) == 1 else "collection")
+            else ("piece" if len(files) == 1 else "series")
         )
     date = manifest.get("date")
     return {
@@ -295,7 +303,7 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
     """Validate editor data. Return (manifest text, body text or None)."""
     kind = data.get("kind")
     if kind not in KINDS:
-        raise ValueError("kind must be collection, piece or writing")
+        raise ValueError("kind must be series, piece or writing")
     title = str(data.get("title") or "").strip()
     if not title:
         raise ValueError("title is required")
@@ -329,7 +337,7 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
     if not chosen:
         raise ValueError("select at least one media file")
     thumbnail = str(data.get("thumbnail") or "")
-    if kind == "collection" and thumbnail:
+    if kind == "series" and thumbnail:
         if thumbnail not in {i["name"] for i in chosen}:
             raise ValueError("the thumbnail must be an included file")
         lines.append(f"thumbnail = {toml_string(thumbnail)}")

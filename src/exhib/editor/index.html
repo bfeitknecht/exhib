@@ -184,7 +184,7 @@
     <div class="mono bad" id="pathWarn" hidden></div>
   </div>
   <div class="seg" id="kinds" hidden>
-    <button type="button" data-kind="collection">collection</button>
+    <button type="button" data-kind="series">series</button>
     <button type="button" data-kind="piece">piece</button>
     <button type="button" data-kind="writing">writing</button>
   </div>
@@ -349,7 +349,7 @@ const ordered = () => {
   const dated = state.items.filter((i) => i.captured).sort((a, b) => (a.captured < b.captured ? -1 : a.captured > b.captured ? 1 : 0));
   return [...dated, ...state.items.filter((i) => !i.captured)];
 };
-const coverItem = () => state.kind === "collection" && state.items.find((i) => i.name === state.thumbnail && i.included);
+const coverItem = () => state.kind === "series" && state.items.find((i) => i.name === state.thumbnail && i.included);
 const focusCss = () => `${state.thumbnail_focus[0]}% ${state.thumbnail_focus[1]}%`;
 const CARD = Math.SQRT2;
 
@@ -709,7 +709,7 @@ function renderDetail() {
   $("itemPosition").disabled = !selected.included;
   $("itemPosition").max = included().length;
   if (document.activeElement !== $("itemPosition")) $("itemPosition").value = rank < 0 ? "" : rank + 1;
-  $("coverToggle").hidden = state.kind !== "collection";
+  $("coverToggle").hidden = state.kind !== "series";
   $("coverToggle").setAttribute("aria-pressed", isCover);
   $("centerCrop").hidden = !isCover || editing;
 }

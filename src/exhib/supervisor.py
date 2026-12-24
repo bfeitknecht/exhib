@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 
-from .paths import CONTENT, INCOMING, ORIGINALS, PUBLIC
+from .watch import prepare_library
 
 CHILDREN = [
     [sys.executable, "-m", "exhib", "watch"],
@@ -38,9 +38,8 @@ def terminate_all(processes: list[subprocess.Popen]) -> None:
 
 
 def main() -> int:
-    # SWS exits at once if its root is missing. Create it before the start.
-    for path in (INCOMING, CONTENT, ORIGINALS, PUBLIC):
-        path.mkdir(parents=True, exist_ok=True)
+    # Move old items before the editor accepts requests.
+    prepare_library()
     processes = [subprocess.Popen(cmd) for cmd in CHILDREN]
     shutting_down = {"flag": False}
 

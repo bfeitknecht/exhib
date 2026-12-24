@@ -34,6 +34,7 @@ from .rules import (
     SECTIONS,
     SLUG,
     VIDEO_EXTS,
+    current_kind,
     humanize_stem,
     media_type,
     natural_key,
@@ -81,8 +82,9 @@ def read_manifest(package: Path) -> dict:
     if not manifest_path.is_file():
         raise ValueError("manifest.toml is missing")
     manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["kind"] = current_kind(manifest.get("kind"))
     if manifest.get("kind") not in SECTIONS:
-        raise ValueError("kind must be 'piece', 'collection', 'writing' or 'playlist'")
+        raise ValueError("kind must be 'piece', 'series', 'writing' or 'playlist'")
     if not manifest.get("title"):
         raise ValueError("manifest.toml must include a title")
     if not isinstance(manifest.get("date"), datetime):
@@ -110,11 +112,11 @@ def build_front_matter(
     sort = manifest.get("sort", "position")
     if sort not in {"position", "date"}:
         raise ValueError("sort must be 'position' or 'date'")
-    if sort == "date" and manifest["kind"] in {"piece", "collection"}:
+    if sort == "date" and manifest["kind"] in {"piece", "series"}:
         # Media order on the page: capture date, then position. Default is
         # position only.
         lines.append('sort = "date"')
-    if manifest["kind"] == "collection" and thumbnail:
+    if manifest["kind"] == "series" and thumbnail:
         lines.append(f"thumbnail = {toml_string(thumbnail)}")
         focus = manifest.get("thumbnail_focus")
         if focus is not None:
@@ -254,7 +256,7 @@ TRACK_KEYS = ("title", "artist", "album", "isrc", "url")
 
 
 POLYPHONY = "https://polyphony.0xbf.ch/"
-# Keys of a track in an polyphony share link (polyphony README).
+# Keys of a track in a polyphony share link (polyphony README).
 SHARE_KEYS = ("title", "artist", "album", "isrc")
 QR = "qr.svg"
 
@@ -601,7 +603,7 @@ def write_media_bundle(
         thumbnail = source_to_output.get(Path(str(thumbnail_source)).name)
         if not thumbnail:
             raise ValueError("thumbnail must refer to a listed media file")
-    page_file = bundle_dir / ("_index.md" if kind == "collection" else "index.md")
+    page_file = bundle_dir / ("_index.md" if kind == "series" else "index.md")
     page_file.write_text(
         build_front_matter(manifest, rows + (extra_rows or []), thumbnail),
         encoding="utf-8",
@@ -631,7 +633,7 @@ def publish_bundle(package: Path) -> None:
     kind = manifest["kind"]
     slug = package.name
     marker = package / REPLACE
-    replace = marker.read_text().strip() if marker.is_file() else None
+    replace = current_kind(marker.read_text().strip()) if marker.is_file() else None
     if replace is not None and replace not in SECTIONS:
         raise ValueError(f"bad replace marker: {replace!r}")
 

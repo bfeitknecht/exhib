@@ -1,6 +1,6 @@
 # exhib
 
-The gallery at [gallery.0xbf.ch](https://gallery.0xbf.ch): pieces, collections
+The gallery at [gallery.0xbf.ch](https://gallery.0xbf.ch): pieces, series
 and writings. Hugo builds static pages. The only JavaScript is a small keyboard
 script for the viewer.
 
@@ -21,7 +21,7 @@ not need a new image.
 Put the media in a folder with a lowercase slug name. Add `manifest.toml`:
 
 ```toml
-kind = "collection" # or "piece" or "writing"; a playlist: docs/manual.md 5.1
+kind = "series" # or "piece" or "writing"; a playlist: docs/manual.md 5.1
 title = "Evening walks"
 date = 2026-11-07T18:30:00Z
 ```
