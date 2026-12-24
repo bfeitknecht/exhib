@@ -107,7 +107,8 @@ def published_thumb(slug: str, kind: str) -> str | None:
         (
             r
             for r in front.get("resources", [])
-            if r.get("params", {}).get("kind") == "image"
+            if r.get("params", {}).get("kind", "image") == "image"
+            and r.get("params", {}).get("role") not in {"qr", "preview"}
         ),
         key=lambda r: r.get("params", {}).get("position", 0),
     )
@@ -300,7 +301,9 @@ class WebHandler(Handler):
         if source is None:
             self.not_found()
             return
-        if manifest.media_type(source) == "image":
+        if source.suffix.lower() == ".svg":
+            self.send(HTTPStatus.OK, source.read_bytes(), "image/svg+xml")
+        elif manifest.media_type(source) == "image":
             preview = self.preview(slug, source)
             if preview is None:
                 self.not_found()
@@ -388,6 +391,8 @@ class WebHandler(Handler):
             "Content-Type",
             "video/quicktime"
             if source.suffix.lower() == ".mov"
+            else "video/webm"
+            if source.suffix.lower() == ".webm"
             else "video/mp4"
             if source.suffix.lower() in {".mp4", ".m4v"}
             else "application/octet-stream",

@@ -695,7 +695,7 @@ function renderDetail() {
   }
   placeFrame();
   layoutEdit();
-  $("editToggle").hidden = selected.type !== "image";
+  $("editToggle").hidden = selected.type !== "image" || /\.svg$/i.test(selected.name);
   $("removeFile").hidden = !web;
   $("editToggle").setAttribute("aria-pressed", editing);
   $("editTools").hidden = !editing;

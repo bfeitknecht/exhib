@@ -153,6 +153,7 @@ def build_front_matter(
             "caption",
             "date",
             "poster",
+            "preview",
             "role",
         ):
             if row.get(key):
@@ -516,19 +517,43 @@ def write_media_bundle(
     sources: list[Path] = []
     edits: list[tuple] = []
     outputs: dict[str, str] = {}
+    # Keep the bundled artwork and its video previews at their original URLs.
+    seed = APP / "content/series" / package.name
+    bundled = {}
+    if package.name == "placeholders" and (seed / "_index.md").is_file():
+        front = tomllib.loads(
+            (seed / "_index.md")
+            .read_text()
+            .strip()
+            .removeprefix("+++")
+            .removesuffix("+++")
+        )
+        bundled = {r["src"]: r.get("params", {}) for r in front["resources"]}
+    originals = {}
     for entry in media:
         source = safe_relative(package, str(entry["file"]))
         if not source.is_file():
             raise ValueError(f"media file does not exist: {entry['file']}")
         ext = source.suffix.lower()
-        if ext not in IMAGE_EXTS | VIDEO_EXTS:
+        if not media_type(source):
             raise ValueError(f"unsupported media type: {source.suffix}")
         edit = parse_edit(entry)
         if any(edit) and ext not in IMAGE_EXTS:
             raise ValueError(f"rotate and crop apply to images only: {entry['file']}")
         # The output is named after the stem. Two sources with one stem would
         # overwrite each other, and corrupt each other when run in parallel.
-        for name in output_names(source):
+        names = output_names(source)
+        if (
+            source.name in bundled
+            and not any(edit)
+            and filecmp.cmp(source, seed / source.name, shallow=False)
+        ):
+            params = bundled[source.name]
+            originals[len(sources)] = params
+            names = [source.name] + [
+                params[k] for k in ("poster", "preview") if k in params
+            ]
+        for name in names:
             if name in outputs:
                 raise ValueError(
                     f"{outputs[name]} and {entry['file']} both become {name}: rename one"
@@ -552,27 +577,44 @@ def write_media_bundle(
     results: dict[int, tuple[Path, ...]] = {}
     if published is not None:
         for index, entry in enumerate(media):
+            if index in originals:
+                continue
             made = published.reuse(
                 str(entry["file"]), sources[index], edits[index], converted
             )
             if made:
                 results[index] = made
-        print(f"{len(results)} of {len(media)} files did not change", flush=True)
-    todo = {i: s for i, s in enumerate(sources) if i not in results}
+        reused = len(results) + len(originals)
+        print(f"{reused} of {len(media)} files did not change", flush=True)
+    todo = {
+        i: s for i, s in enumerate(sources) if i not in results and i not in originals
+    }
     results |= convert_all(todo, convert, progress=package / PROGRESS)
 
     rows: list[dict] = []
     source_to_output: dict[str, str] = {}
     for index, entry in enumerate(media):
-        source, made = sources[index], results[index]
+        source = sources[index]
         # Title: short name, defaults to the file name. Caption: optional
         # markdown text shown under the title in the detail panel.
         row = {
-            "file": made[0].name,
+            "file": source.name,
             "title": str(entry.get("title") or humanize_stem(source.stem)),
             "position": int(entry.get("position", index + 1)),
         }
         caption = str(entry.get("caption") or "").strip()
+        if index in originals:
+            params = originals[index]
+            shutil.copyfile(source, bundle_dir / source.name)
+            rows.append({"kind": "image"} | params | row | {"caption": caption})
+            for role in ("poster", "preview"):
+                if name := params.get(role):
+                    shutil.copyfile(seed / name, bundle_dir / name)
+                    rows.append(row | {"file": name, "kind": "image", "role": role})
+            source_to_output[source.name] = params.get("poster", source.name)
+            continue
+        made = results[index]
+        row["file"] = made[0].name
         if len(made) == 1:
             rows.append(row | {"caption": caption, "kind": "image"})
         else:

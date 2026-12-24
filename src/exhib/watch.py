@@ -11,16 +11,18 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from pathlib import Path
 
 
 from .bundle import POLYPHONY, build_and_publish, fail_package, publish_bundle, write_qr
+from .editor import manifest
 from .media import orientation, turn_master_upright
 from .metadata import keep
 from .paths import APP, CONTENT, INCOMING, ORIGINALS, POLL_SECONDS, PUBLIC
-from .rules import SECTIONS, media_type
+from .rules import SECTIONS, media_type, toml_string
 from .variants import digest, is_candidate, make_all, make_variants
 
 
@@ -28,6 +30,53 @@ def update_page(page: Path, text: str) -> None:
     tmp = page.with_name("." + page.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
     tmp.replace(page)
+
+
+def import_placeholders() -> None:
+    """Give the bundled series an editable original once, also on old volumes."""
+    folder = CONTENT / "series/placeholders"
+    page = folder / "_index.md"
+    original = ORIGINALS / "series/placeholders"
+    if original.exists() or not page.is_file():
+        return
+    text = page.read_text()
+    data = tomllib.loads(text.removeprefix("+++").split("\n+++", 1)[0])
+    original.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=original.parent, prefix=".seed-") as tmp:
+        draft = Path(tmp) / folder.name
+        draft.mkdir()
+        items = []
+        for row in data["resources"]:
+            params = row.get("params", {})
+            if params.get("role") in {"poster", "preview"}:
+                continue
+            name = row["src"]
+            if Path(name).name != name or not media_type(folder / name):
+                raise ValueError(f"Invalid placeholder file: {name}")
+            os.link(folder / name, draft / name)
+            items.append(
+                dict(
+                    name=name,
+                    title=row.get("title"),
+                    caption=params.get("caption"),
+                    included=True,
+                    position=params.get("position", len(items) + 1),
+                )
+            )
+        data["items"] = sorted(items, key=lambda item: item["position"])
+        data["date"] = manifest.iso(data["date"])
+        data["kind"] = "series"
+        if "2026" in data.get("tags", []):
+            data["tags"].remove("2026")
+            tags = ", ".join(toml_string(t) for t in data["tags"])
+            update_page(
+                page,
+                re.sub(
+                    r"(?m)^tags[ \t]*=.*$", lambda _: f"tags = [{tags}]", text, count=1
+                ),
+            )
+        manifest.save(draft, data)
+        draft.rename(original)
 
 
 def prepare_library() -> None:
@@ -75,6 +124,7 @@ def prepare_library() -> None:
         if (seed / section / "_index.md").is_file() and not page.exists():
             page.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(seed / section / "_index.md", page)
+    import_placeholders()
 
 
 def main() -> None:

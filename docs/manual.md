@@ -41,7 +41,7 @@ What lives where:
 | Series, pieces, writings                | PVC `/data/content`       | `just upload` (no tag, no image) |
 | Originals                               | PVC `/data/originals`     | never served                     |
 
-Important: the repo `content/` directory seeds `/data/content` **only on first boot, when `/data/content` is empty**. After that, edits to repo `content/` do not reach production. The PVC is the source of truth for content.
+On first boot, the processor copies `content/` to the empty library. It also adds missing section indexes on upgrades. It imports the Placeholders series into the editor once, including on existing volumes. Open `placeholders` under `/upload/` to change its tags, cover, order or captions. The editor keeps the original artwork and video previews. Later starts keep your edits.
 
 ## 1.1 The gallery editor on the web (`gallery.0xbf.ch/upload`)
 

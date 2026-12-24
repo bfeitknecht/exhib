@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import filecmp
 import json
 import re
 from pathlib import Path
+
+from .paths import APP
 
 IMAGE_EXTS = {
     ".jpg",
@@ -52,6 +55,11 @@ def humanize_stem(stem: str) -> str:
 
 def media_type(path: Path) -> str | None:
     ext = path.suffix.lower()
+    # Only the SVGs that ship with the gallery are trusted.
+    if ext == ".svg" and path.parent.name == "placeholders":
+        seed = APP / "content/series/placeholders" / path.name
+        if seed.is_file() and path.is_file() and filecmp.cmp(seed, path, shallow=False):
+            return "image"
     if ext in IMAGE_EXTS:
         return "image"
     if ext in VIDEO_EXTS:
