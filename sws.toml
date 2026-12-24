@@ -23,16 +23,6 @@ compression-static = true
 
 [advanced]
 
-[[advanced.redirects]]
-source = "/collections"
-destination = "/series/"
-kind = 301
-
-[[advanced.redirects]]
-source = "/collections/{**}"
-destination = "/series/$1"
-kind = 301
-
 [[advanced.headers]]
 source = "**"
 headers = { Cache-Control = "no-cache" }
