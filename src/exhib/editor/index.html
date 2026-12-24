@@ -46,6 +46,10 @@
   }
   textarea { min-height: 6rem; resize: vertical; }
   textarea.caption { min-height: 3.2rem; }
+  #tracks { padding-left: 2rem; }
+  #tracks li { margin-block: .6rem; }
+  #tracks div { display: flex; gap: .35rem; flex-wrap: wrap; }
+  #tracks input { flex: 1 1 8rem; min-width: 0; }
   textarea.body { min-height: 24rem; font: 1.05rem/1.7 var(--sans); white-space: pre-wrap; }
   .hint { margin: .25rem 0 0; color: var(--muted); font-size: .8rem; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
@@ -187,6 +191,7 @@
     <button type="button" data-kind="series">series</button>
     <button type="button" data-kind="piece">piece</button>
     <button type="button" data-kind="writing">writing</button>
+    <button type="button" data-kind="playlist">playlist</button>
   </div>
 </header>
 
@@ -239,6 +244,13 @@
     </aside>
   </section>
 
+  <section id="playlistSection" hidden>
+    <label for="source">source link (optional)</label>
+    <input type="text" id="source" placeholder="https://…">
+    <ol id="tracks"></ol>
+    <button type="button" id="addTrack">add track</button>
+    <p class="hint">Each track needs a title and an artist. Add one cover image below if you want one.</p>
+  </section>
   <section id="mediaSection">
     <div class="mediahead">
       <label>media <span class="muted" id="mediaCount"></span></label>
@@ -483,10 +495,52 @@ function renderKind() {
   const writing = state.kind === "writing";
   $("mediaSection").hidden = writing;
   $("bodySection").hidden = !writing;
-  $("cardArt").hidden = writing;
+  const playlist = state.kind === "playlist";
+  $("playlistSection").hidden = !playlist;
+  $("sorts").hidden = playlist;
+  $("cardArt").hidden = writing || (playlist && !included().length);
   $("mediaCount").textContent = `${included().length}/${state.items.length}`;
   for (const b of $("sorts").children) b.setAttribute("aria-pressed", b.dataset.sort === state.sort);
 }
+
+function renderTracks() {
+  const tracks = state.tracks;
+  $("tracks").replaceChildren(...tracks.map((track, i) => {
+    const row = document.createElement("li");
+    const fields = document.createElement("div");
+    row.append(fields);
+    for (const key of ["title", "artist", "album", "isrc", "url"]) {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.placeholder = key;
+      input.setAttribute("aria-label", `track ${i + 1} ${key}`);
+      input.value = track[key] || "";
+      input.oninput = () => { track[key] = input.value; markDirty(); };
+      fields.append(input);
+    }
+    for (const [label, delta] of [["up", -1], ["down", 1], ["remove", 0]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.disabled = i + delta < 0 || i + delta >= tracks.length;
+      button.onclick = () => {
+        tracks.splice(i, 1);
+        if (delta) tracks.splice(i + delta, 0, track);
+        markDirty();
+        renderTracks();
+      };
+      fields.append(button);
+    }
+    return row;
+  }));
+}
+$("addTrack").onclick = () => {
+  state.tracks.push({});
+  markDirty();
+  renderTracks();
+  $("tracks").lastElementChild.querySelector("input").focus();
+};
+$("source").oninput = markDirty;
 
 function renderTags() {
   const box = $("tags");
@@ -555,7 +609,7 @@ function renderCardArt() {
     art.replaceChildren();
     art.classList.remove("mosaic");
     const items = included();
-    if (state.kind === "piece" || cover) {
+    if (state.kind === "piece" || state.kind === "playlist" || cover) {
       const first = cover || items[0];
       if (first) art.append(artFor(first, { autoplay: true, eager: true }));
     } else {
@@ -946,6 +1000,8 @@ function collect() {
     thumbnail_focus: state.thumbnail_focus,
     items: state.items.map(({ name, title, caption, included, rotate, crop }) => ({ name, title, caption, included, rotate, crop })),
     body: $("body").value,
+    source: $("source").value.trim(),
+    tracks: state.tracks,
   };
 }
 
@@ -1058,6 +1114,8 @@ async function open(name, push = true) {
   showWhen(state.date ? new Date(state.date) : nowMinute());
   $("description").value = state.description;
   $("body").value = state.body;
+  $("source").value = state.source;
+  renderTracks();
   $("bodyFile").textContent = state.body_file;
   renderWeb();
   render();

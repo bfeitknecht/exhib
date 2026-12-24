@@ -21,6 +21,7 @@ import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ..playlist import track_lines
 from ..rules import (
     KINDS,
     SLUG,
@@ -269,6 +270,8 @@ def load_state(folder: Path) -> dict:
         "date": iso(date) if isinstance(date, datetime) else None,
         "description": manifest.get("description", ""),
         "tags": list(manifest.get("tags") or []),
+        "tracks": manifest.get("tracks", []),
+        "source": manifest.get("source", ""),
         "sort": "date" if manifest.get("sort") == "date" else "position",
         "thumbnail": manifest.get("thumbnail") or "",
         "thumbnail_focus": focus_of(manifest.get("thumbnail_focus")) or CENTER,
@@ -303,7 +306,7 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
     """Validate editor data. Return (manifest text, body text or None)."""
     kind = data.get("kind")
     if kind not in KINDS:
-        raise ValueError("kind must be series, piece or writing")
+        raise ValueError("kind must be series, piece, writing or playlist")
     title = str(data.get("title") or "").strip()
     if not title:
         raise ValueError("title is required")
@@ -329,11 +332,21 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
             raise ValueError("a writing takes no media; move the media files out")
         return "\n".join(lines) + "\n", body.rstrip("\n") + "\n"
 
-    if data.get("sort") == "date":
+    if kind != "playlist" and data.get("sort") == "date":
         lines.append('sort = "date"')
     names = [p.name for p in media_files(folder)]
     items = [i for i in data.get("items") or [] if i.get("name") in names]
     chosen = [i for i in items if i.get("included")]
+    if kind == "playlist":
+        lines += track_lines(
+            {"source": data.get("source") or None, "tracks": data.get("tracks")}
+        )
+        if not names:
+            return "\n".join(lines) + "\n", None
+        if len(names) != 1 or media_type(folder / names[0]) != "image" or not chosen:
+            raise ValueError(
+                "a playlist takes one optional cover image; remove extra files"
+            )
     if not chosen:
         raise ValueError("select at least one media file")
     thumbnail = str(data.get("thumbnail") or "")

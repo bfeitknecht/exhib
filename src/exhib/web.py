@@ -469,7 +469,9 @@ class WebHandler(Handler):
         data = tomllib.loads((folder / "manifest.toml").read_text())  # save first
         if current_kind(data.get("kind")) not in KINDS:
             raise ValueError("manifest.toml has no valid kind")
-        if data["kind"] != "writing" and not manifest.media_files(folder):
+        if data["kind"] not in {"writing", "playlist"} and not manifest.media_files(
+            folder
+        ):
             raise ValueError("no media files")
         with LOCK:
             if (INCOMING / slug).exists():

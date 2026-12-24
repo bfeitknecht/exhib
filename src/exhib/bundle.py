@@ -17,7 +17,6 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from .media import (
     convert_image,
@@ -29,6 +28,7 @@ from .media import (
     video_aspect_ratio,
 )
 from .paths import APP, CONTENT, DATA, DRAFTS, ORIGINALS, PUBLIC, RESOURCES, TRASH
+from .playlist import checked_tracks
 from .rules import (
     IMAGE_EXTS,
     SECTIONS,
@@ -246,16 +246,6 @@ def write_writing(package: Path, manifest: dict, bundle_dir: Path) -> None:
     (bundle_dir / "index.md").write_text(page, encoding="utf-8")
 
 
-def https_url(value: object) -> bool:
-    if not isinstance(value, str):
-        return False
-    parts = urlsplit(value)
-    return parts.scheme == "https" and bool(parts.netloc)
-
-
-TRACK_KEYS = ("title", "artist", "album", "isrc", "url")
-
-
 POLYPHONY = "https://polyphony.0xbf.ch/"
 # Keys of a track in a polyphony share link (polyphony README).
 SHARE_KEYS = ("title", "artist", "album", "isrc")
@@ -321,24 +311,7 @@ def write_playlist(
     if len(covers) > 1:
         raise ValueError("a playlist takes at most one cover image")
     source = manifest.get("source")
-    if source is not None and not https_url(source):
-        raise ValueError("source must be the https link of the playlist")
-    tracks = manifest.get("tracks")
-    if not isinstance(tracks, list) or not tracks:
-        raise ValueError("a playlist needs [[tracks]] with title and artist")
-    clean = []
-    for number, track in enumerate(tracks, 1):
-        if not isinstance(track, dict):
-            raise ValueError(f"track {number} must be a table")
-        unknown = set(track) - set(TRACK_KEYS)
-        if unknown:
-            raise ValueError(f"track {number}: unknown keys {', '.join(unknown)}")
-        row = {k: str(track[k]).strip() for k in TRACK_KEYS if k in track}
-        if not row.get("title") or not row.get("artist"):
-            raise ValueError(f"track {number} needs title and artist")
-        if "url" in row and not https_url(row["url"]):
-            raise ValueError(f"track {number}: url must be an https link")
-        clean.append({k: v for k, v in row.items() if v})
+    clean = checked_tracks(manifest)
     share = share_link(str(manifest["title"]), source, clean)
     manifest = manifest | {"tracks": clean, "share": share}
     # The QR code is a resource like the cover. role = "qr" keeps it out of
@@ -349,7 +322,15 @@ def write_playlist(
     if not write_qr(share, bundle_dir / QR):
         qr = []
     if covers:
-        cover = [{"file": covers[0].name, "title": manifest["title"]}]
+        cover = manifest.get(
+            "media", [{"file": covers[0].name, "title": manifest["title"]}]
+        )
+        if (
+            not isinstance(cover, list)
+            or len(cover) != 1
+            or cover[0].get("file") != covers[0].name
+        ):
+            raise ValueError("playlist media must refer to its cover image")
         write_media_bundle(
             package, manifest | {"media": cover}, bundle_dir, published, qr
         )

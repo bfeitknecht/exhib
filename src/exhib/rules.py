@@ -28,8 +28,7 @@ SECTIONS = {
     "writing": "writings",
     "playlist": "playlists",
 }
-# The kinds the manifest editor makes. A playlist comes from `exhib playlist`.
-KINDS = ("series", "piece", "writing")
+KINDS = tuple(SECTIONS)
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 

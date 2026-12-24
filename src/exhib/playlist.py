@@ -41,6 +41,53 @@ def decode(link: str) -> dict:
     return data
 
 
+TRACK_KEYS = ("title", "artist", "album", "isrc", "url")
+
+
+def https_url(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    parts = urlsplit(value)
+    return parts.scheme == "https" and bool(parts.hostname)
+
+
+def checked_tracks(data: dict) -> list[dict]:
+    source = data.get("source")
+    if source is not None and not https_url(source):
+        raise ValueError("source must be the https link of the playlist")
+    tracks = data.get("tracks")
+    if not isinstance(tracks, list) or not tracks:
+        raise ValueError("a playlist needs tracks with title and artist")
+    clean = []
+    for number, track in enumerate(tracks, 1):
+        if not isinstance(track, dict):
+            raise ValueError(f"track {number} must be a table")
+        unknown = set(track) - set(TRACK_KEYS)
+        if unknown:
+            raise ValueError(f"track {number}: unknown keys {', '.join(unknown)}")
+        if not all(isinstance(v, str) for v in track.values()):
+            raise ValueError(f"track {number}: use text for each field")
+        row = {
+            k: track[k].strip() for k in TRACK_KEYS if k in track and track[k].strip()
+        }
+        if not row.get("title") or not row.get("artist"):
+            raise ValueError(f"track {number} needs title and artist")
+        if "url" in row and not https_url(row["url"]):
+            raise ValueError(f"track {number}: url must be an https link")
+        clean.append(row)
+    return clean
+
+
+def track_lines(data: dict) -> list[str]:
+    lines = []
+    if data.get("source"):
+        lines.append(f"source = {toml_string(data['source'])}")
+    for track in checked_tracks(data):
+        lines += ["", "[[tracks]]"]
+        lines += [f"{k} = {toml_string(v)}" for k, v in track.items()]
+    return lines
+
+
 def render(data: dict, old: dict) -> str:
     date = old.get("date") or datetime.now(UTC).replace(microsecond=0)
     lines = [
@@ -52,13 +99,7 @@ def render(data: dict, old: dict) -> str:
         lines.append(f"description = {toml_string(old['description'])}")
     if old.get("tags"):
         lines.append("tags = [" + ", ".join(toml_string(t) for t in old["tags"]) + "]")
-    if data.get("source"):
-        lines.append(f"source = {toml_string(data['source'])}")
-    for track in data["tracks"]:
-        lines += ["", "[[tracks]]"]
-        for key in ("title", "artist", "album", "isrc"):
-            if track.get(key):
-                lines.append(f"{key} = {toml_string(track[key])}")
+    lines += track_lines(data)
     return "\n".join(lines) + "\n"
 
 
@@ -77,10 +118,10 @@ def main(args: list[str]) -> int:
         return 1
     try:
         data = decode(link)
+        text = render(data, old)
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 1
-    text = render(data, old)
     tomllib.loads(text)  # Never write a file the processor cannot read.
     folder.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")

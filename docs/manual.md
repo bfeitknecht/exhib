@@ -117,7 +117,7 @@ It runs on your machine only and never talks to the cluster. It needs [uv](https
 
 On the page:
 
-- **Kind** (top right): series, piece or writing. A new folder guesses: no media and one `.md` file is a writing, one media file a piece, else a series.
+- **Kind** (top right): series, piece, writing or playlist. A new folder guesses: no media and one `.md` file is a writing, one media file a piece, else a series. Select playlist for a track list.
 - **Title, date, description, tags.** Date is `DD/MM/YYYY` (dots work too), time is 24h `HH:MM`, in the browser time zone (shown below the fields). **now** fills in the current minute. A click or Tab selects the whole field, so typing overwrites it; a second click places the caret. Type digits only: `15112026` gives `15/11/2026` and jumps to the time, `1830` gives `18:30`. Leaving a field pads it (`5/3/26` → `05/03/2026`, `930` → `09:30`). ↑/↓ step one day or minute; with Shift, one month or hour. Enter moves from date to time. The manifest stores local time with its offset, e.g. `2026-11-15T18:30:00+01:00`. Description is markdown. Tags: type and press Enter or comma; Backspace in the empty field removes the last one.
 - **Card**: live preview of the homepage card: cover or mosaic, title, date, rendered description, tags.
 - **Sort** (right of the media label): `position` or `date`. Saved as `sort`; `position` writes nothing.
@@ -147,7 +147,7 @@ date = 2026-11-07T18:30:00Z
 
 | Key               | Required | Meaning                                                                                                                          |
 | ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`            | yes      | `"series"`, `"piece"` or `"writing"`                                                                                             |
+| `kind`            | yes      | `"series"`, `"piece"`, `"writing"` or `"playlist"`                                                                               |
 | `title`           | yes      | page title                                                                                                                       |
 | `date`            | yes      | TOML datetime (not a string). No zone means UTC. Sets feed order, newest first.                                                  |
 | `description`     | no       | markdown; shown in intro and cards, flattened in feeds and `<meta>`                                                              |
@@ -303,7 +303,7 @@ Rules:
 - The folder holds `manifest.toml` and at most one image (the cover). Other files fail the upload. The cover is converted like any image.
 - `source` and a track `url` must be `https` links. Each track needs `title` and `artist`. Other track keys fail the upload.
 - The processor builds the polyphony link and its QR code (`qr.svg`, with `qrencode`). A QR code holds about 2.9 KB: a long playlist gets the links only.
-- The manifest editor and the web editor do not edit playlists. Edit `manifest.toml` in a text editor.
+- In either editor, select **playlist**. Add or edit tracks. Use **up** and **down** to change their order. Add one cover image or leave the media grid empty. Publishing updates the Polyphony links and QR code.
 
 ## 6. Make it go live
 
