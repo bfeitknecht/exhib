@@ -1,6 +1,6 @@
 # exhib manual
 
-How to use the gallery library, make series, pieces, writings and playlists, and make them go live.
+How to publish albums, pieces and mixtapes.
 Commands are nushell. The `just` recipes set `KUBECONFIG` to `../infra/kubeconfig` (the infra repo root, next to this repo); this overrides `$env.KUBECONFIG`. Raw `kubectl` commands below need the same: `$env.KUBECONFIG = ("../infra/kubeconfig" | path expand)` from the exhib repo root.
 
 Short form:
@@ -20,28 +20,28 @@ The library is the PVC `exhib-site`, mounted at `/data` in the pod. The image ho
 ├── incoming/      upload inbox; the processor polls it every 3 s
 │   └── .failed-*  uploads that failed; kept for inspection
 ├── content/       live Hugo content tree (page bundles); source of truth for the site
-│   ├── series/<slug>/_index.md + converted media
+│   ├── albums/<slug>/_index.md + converted media
 │   ├── pieces/<slug>/index.md + converted media
-│   ├── writings/<slug>/index.md
-│   └── playlists/<slug>/index.md
+│   └── mixtapes/<slug>/index.md
 ├── originals/     private copies of every upload, never served
-│   ├── series/<slug>/
+│   ├── album/<slug>/
 │   ├── piece/<slug>/
-│   ├── writing/<slug>/
-│   └── playlist/<slug>/
+│   └── mixtape/<slug>/
 ├── public/        Hugo output; SWS serves this at gallery.0xbf.ch
 └── .hugo-resources/  Hugo resized previews; cache, safe to delete
 ```
 
 What lives where:
 
-| Thing                                   | Lives in                  | Goes live by                     |
-| --------------------------------------- | ------------------------- | -------------------------------- |
-| Templates, CSS, JS, processor, sws.toml | this repo, baked in image | `v*` tag, CI push, Keel restart  |
-| Series, pieces, writings                | PVC `/data/content`       | `just upload` (no tag, no image) |
-| Originals                               | PVC `/data/originals`     | never served                     |
+| Thing                                   | Lives in                  | Goes live by                    |
+| --------------------------------------- | ------------------------- | ------------------------------- |
+| Templates, CSS, JS, processor, sws.toml | this repo, baked in image | `v*` tag, CI push, Keel restart |
+| Albums, pieces, mixtapes                | PVC `/data/content`       | `just upload` or web editor     |
+| Originals                               | PVC `/data/originals`     | never served                    |
 
-On first boot, the processor copies `content/` to the empty library. It also adds missing section indexes on upgrades. It imports the Placeholders series into the editor once, including on existing volumes. Open `placeholders` under `/upload/` to change its tags, cover, order or captions. The editor keeps the original artwork and video previews. Later starts keep your edits.
+On first boot, the processor copies `content/` to the empty library. It also adds missing section indexes on upgrades. It imports the Placeholders album into the editor once, including on existing volumes. Open `placeholders` under `/upload/` to change its tags, cover, order or captions. The editor keeps the original artwork and video previews. Later starts keep your edits.
+
+On upgrade, the processor moves series to albums and playlists to mixtapes. It moves writings to pieces with `piece_type = "writing"`. A duplicate piece slug stops the migration before it moves any writing. Old URLs have no redirects.
 
 ## 1.1 The gallery editor on the web (`gallery.0xbf.ch/upload`)
 
@@ -56,7 +56,7 @@ gallery's own data. Only the authentik user `bf` gets in.
   description, tags, kind, sort, the media grid with order, titles, captions,
   cover, crop and rotate. Click a tile to open it in a dialog: **‹ ›** (or the
   arrow keys) step to the next item, **done** or Esc closes it (Esc leaves
-  crop / rotate first). Drop photos and videos anywhere on the page (or tap the
+  crop / rotate first). Drop images, videos and audio anywhere on the page (or tap the
   box under the grid to choose from Photos) to add them. **delete file** in the
   dialog removes one file. The gallery name at the top goes back to the list.
 - **save** writes the draft. Nothing on the site changes yet. A draft lives in
@@ -77,12 +77,11 @@ upright JPEGs (HEIC too), made on the server.
 
 Every item is one folder. The folder name is the URL slug. Use lowercase letters, digits and hyphens (`evening-walks`, `2026-11`). The folder holds `manifest.toml` and the source files:
 
-| Kind       | Source files                      | URL                  |
-| ---------- | --------------------------------- | -------------------- |
-| `series`   | images and videos                 | `/series/<slug>/`    |
-| `piece`    | one image or video                | `/pieces/<slug>/`    |
-| `writing`  | exactly one `.md` file (the body) | `/writings/<slug>/`  |
-| `playlist` | at most one image (the cover)     | `/playlists/<slug>/` |
+| Kind      | Source files                    | URL                 |
+| --------- | ------------------------------- | ------------------- |
+| `album`   | images and videos               | `/albums/<slug>/`   |
+| `piece`   | Markdown, image, video or audio | `/pieces/<slug>/`   |
+| `mixtape` | at most one image (the cover)   | `/mixtapes/<slug>/` |
 
 Do not convert media. The processor does that.
 
@@ -113,49 +112,51 @@ One server serves all of `uploads/`:
 - A folder name that is not a lowercase slug opens with a warning. Rename it before upload.
 - Starting on a slug folder (`just manifest uploads/bw`) uses its parent as the root.
 
-It runs on your machine only and never talks to the cluster. It needs [uv](https://docs.astral.sh/uv/). It writes only `manifest.toml`, plus `body.md` for a writing. It never changes media files. Stop it with Ctrl-C.
+It runs on your machine only and never talks to the cluster. It needs [uv](https://docs.astral.sh/uv/). It writes only `manifest.toml`, plus `body.md` for a piece. It never changes media files. Stop it with Ctrl-C.
 
 On the page:
 
-- **Kind** (top right): series, piece, writing or playlist. A new folder guesses: no media and one `.md` file is a writing, one media file a piece, else a series. Select playlist for a track list.
+- **Kind**: album, piece or mixtape. The editor suggests piece for a single file, a Markdown body or audio. Select mixtape for a track list.
+- **Type** (piece): enter any label. The page and its cards show this label.
 - **Title, date, description, tags.** Date is `DD/MM/YYYY` (dots work too), time is 24h `HH:MM`, in the browser time zone (shown below the fields). **now** fills in the current minute. A click or Tab selects the whole field, so typing overwrites it; a second click places the caret. Type digits only: `15112026` gives `15/11/2026` and jumps to the time, `1830` gives `18:30`. Leaving a field pads it (`5/3/26` → `05/03/2026`, `930` → `09:30`). ↑/↓ step one day or minute; with Shift, one month or hour. Enter moves from date to time. The manifest stores local time with its offset, e.g. `2026-11-15T18:30:00+01:00`. Description is markdown. Tags: type and press Enter or comma; Backspace in the empty field removes the last one.
 - **Card**: live preview of the homepage card: cover or mosaic, title, date, rendered description, tags.
 - **Sort** (right of the media label): `position` or `date`. Saved as `sort`; `position` writes nothing.
-- **Media grid** (series, piece): one tile per file, in position order. Badges show the `position` and `cover`. Excluded tiles are dimmed. Drag tiles to reorder. Click a tile to edit it.
-- **Item editor** (below the grid, after a click): large preview, title (empty means the file name), caption (optional, markdown), `position` (1 comes first; a number past the end means last), include, ← / → to move, and **cover** (series only).
+- **Media grid** (album, piece): one tile per file, in position order. Badges show the `position` and `cover`. Excluded tiles are dimmed. Drag tiles to reorder. Click a tile to edit it.
+- **Item editor** (below the grid, after a click): large preview, title (empty means the file name), caption (optional, markdown), `position` (1 comes first; a number past the end means last), include, ← / → to move, and **cover** (album only).
 - **crop / rotate** (images only): opens the edit stage. ⟲ / ⟳ turn by 90°; the slider straightens by up to ±45° in 0.1° steps (double-click resets); the crop box drags and resizes (8 handles), `crop aspect` locks a ratio, `fit` crops away the empty corners of a straighten, `no crop` clears it. `Esc` or the button again leaves the edit stage. The tiles and the card show the edited picture. Videos cannot be edited (convert them first or rotate in the source).
 - **Cover**: press **cover** to make this item the homepage cover; press it again for the mosaic of the first nine images. Pressing it on another item moves the cover. A cover is always included. A video cover shows its poster on the site.
 - **Cover crop**: while the item is the cover, the large preview shows the card's 1:√2 frame. Drag it to choose the part shown on the card; the card preview follows. **center** resets it. An image with the card's aspect ratio has nothing to crop.
-- **Body** (writing): the text, saved to `body.md` (or to the one `.md` file already in the folder).
+- **Body** (piece): the text, saved to `body.md` (or to the one `.md` file already in the folder).
 - **save** (button or ⌘S): checks the values and writes `manifest.toml`. Errors show next to the button; nothing is written then. A ✓ shows when saved; any edit turns it back to `unsaved`. `[[media]]` tables (`file`, `title`, `caption`, `position`, `rotate`, `crop`) appear only if you excluded a file, changed the order, or set a title, caption or edit. `thumbnail_focus` appears only if the crop is not centered.
 
-Full flow for one series:
+Full flow for one album:
 
 ```nu
 just manifest              # open bw from the list; set fields, cover, crop; ⌘S
 just upload uploads/bw
-just logs                  # wait for "Published series bw"
+just logs                  # wait for "Published album bw"
 ```
 
 ### 2.2 Manifest keys
 
 ```toml
-kind = "series"
+kind = "album"
 title = "Evening walks"
 date = 2026-11-07T18:30:00Z
 ```
 
-| Key               | Required | Meaning                                                                                                                          |
-| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`            | yes      | `"series"`, `"piece"`, `"writing"` or `"playlist"`                                                                               |
-| `title`           | yes      | page title                                                                                                                       |
-| `date`            | yes      | TOML datetime (not a string). No zone means UTC. Sets feed order, newest first.                                                  |
-| `description`     | no       | markdown; shown in intro and cards, flattened in feeds and `<meta>`                                                              |
-| `tags`            | no       | list of strings, e.g. `["evergrowing"]`. Use slug-like names.                                                                    |
-| `thumbnail`       | no       | series only. File name of one source file. Without it, the card shows a mosaic.                                                  |
-| `sort`            | no       | series and piece. `"position"` (default) or `"date"`. See below.                                                                 |
-| `thumbnail_focus` | no       | series only, with `thumbnail`. Crop of the cover on the card: `[x, y]` in percent, as CSS `object-position`. Default `[50, 50]`. |
-| `[[media]]`       | no       | series and piece. Per-file overrides. Without it, every supported file is included.                                              |
+| Key               | Required | Meaning                                                                                                                         |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`            | yes      | `"album"`, `"piece"` or `"mixtape"`                                                                                             |
+| `piece_type`      | no       | Free text for a piece.                                                                                                          |
+| `title`           | yes      | page title                                                                                                                      |
+| `date`            | yes      | TOML datetime (not a string). No zone means UTC. Sets feed order, newest first.                                                 |
+| `description`     | no       | markdown; shown in intro and cards, flattened in feeds and `<meta>`                                                             |
+| `tags`            | no       | list of strings, e.g. `["evergrowing"]`. Use slug-like names.                                                                   |
+| `thumbnail`       | no       | album only. File name of one source file. Without it, the card shows a mosaic.                                                  |
+| `sort`            | no       | album and piece. `"position"` (default) or `"date"`. See below.                                                                 |
+| `thumbnail_focus` | no       | album only, with `thumbnail`. Crop of the cover on the card: `[x, y]` in percent, as CSS `object-position`. Default `[50, 50]`. |
+| `[[media]]`       | no       | album and piece. Per-file overrides. Without it, every supported file is included.                                              |
 
 Without `[[media]]`:
 
@@ -198,7 +199,7 @@ Supported media:
 - Images: `jpg jpeg png webp avif tif tiff heic heif`
 - Video: `mov mp4 m4v 3gp mkv webm`
 
-## 3. Series
+## 3. Album
 
 Example, a monthly snapshot:
 
@@ -211,7 +212,7 @@ Example, a monthly snapshot:
 ```
 
 ```toml
-kind = "series"
+kind = "album"
 title = "November 2026"
 date = 2026-11-30T12:00:00Z
 tags = ["evergrowing"]
@@ -220,19 +221,20 @@ thumbnail = "IMG_4002.HEIC"
 
 ## 4. Pieces
 
-Same as a series, with `kind = "piece"`. The page shows the **first ordered** media item only. Use one file per piece folder.
+Use `piece_type` for a label such as `"poem"`, `"essay"`, `"film"` or `"graphic design"`. The label does not control the layout. A piece needs a Markdown body, media or both. It shows the first ordered image or video, audio players and the body. Use an album for a grid.
+
+Audio files (`.mp3`, `.m4a`, `.wav`, `.flac`, `.ogg`) are served as uploaded, including metadata. Use a format your listeners can play.
 
 ```toml
 kind = "piece"
+piece_type = "graphic design"
 title = "Evening study"
 date = 2026-11-01T00:00:00Z
 description = "A short note about this work."
 tags = ["design"]
 ```
 
-## 5. Writings
-
-Writings are text-only pages. They have no media, no grid and no metadata. They show in the home feed (no image), in `/writings/`, in `/tags/` and in the RSS and Atom feeds.
+### 4.1 Text pieces
 
 ```
 field-notes/
@@ -241,7 +243,8 @@ field-notes/
 ```
 
 ```toml
-kind = "writing"
+kind = "piece"
+piece_type = "essay"
 title = "Field notes"
 date = 2026-11-08T12:00:00Z
 description = "Optional summary. *Markdown* is supported."
@@ -257,25 +260,25 @@ A new stanza.
 
 Rules:
 
-- The folder holds `manifest.toml` and exactly one `.md` file. Any name works; the editor uses `body.md`. Other files fail the upload.
+- Use at most one `.md` file. The editor uses `body.md` by default.
 - The body has no front matter. All metadata is in `manifest.toml`. A body that starts with `+++` or `---` fails the upload.
 - Markdown. A single newline breaks the line (`white-space: pre-line`), so verse keeps its shape. A blank line starts a new paragraph or stanza.
 - Raw HTML is dropped (`markup.goldmark.renderer.unsafe = false`).
 
-The editor (`just manifest`) has a body text area for writings. You can write the whole piece there.
+Both editors have a body field for pieces.
 
-## 5.1 Playlists
+## 5. Mixtapes
 
-A playlist page shows an optional cover, the track list and a share block: a QR code and links to polyphony (polyphony.0xbf.ch), one per service (Spotify, TIDAL, YouTube Music), plus the source link. The polyphony link carries the whole playlist in its `#` fragment, so it never expires and nothing is stored. The listener picks a service there, signs in and imports the playlist. Playlists show in the home feed (with the cover as the card image, else text only), in `/playlists/`, in `/tags/` and in the RSS and Atom feeds.
+A mixtape page shows an optional cover, the track list and a share block: a QR code and links to polyphony (polyphony.0xbf.ch), one per service (Spotify, TIDAL, YouTube Music), plus the source link. The polyphony link carries the whole mixtape in its `#` fragment, so it never expires and nothing is stored. The listener picks a service there, signs in and imports the mixtape. Mixtapes show in the home feed (with the cover as the card image, else text only), in `/mixtapes/`, in `/tags/` and in the RSS and Atom feeds.
 
-Share the playlist in polyphony and copy the link. Then write the manifest:
+Share the mixtape in polyphony and copy the link. Then write the manifest:
 
 ```nu
-just playlist "https://polyphony.0xbf.ch/#v1.…" uploads/night-drive
+just mixtape "https://polyphony.0xbf.ch/#v1.…" uploads/night-drive
 just upload uploads/night-drive
 ```
 
-`just playlist` decodes the link (no network) and writes `manifest.toml`: the title, the current date, the source link and one `[[tracks]]` table per track. Edit the title, date, description and tags in the file. Run `just playlist` again on the same folder to update the tracks; it keeps the title, date, description and tags.
+`just mixtape` decodes the link (no network) and writes `manifest.toml`: the title, the current date, the source link and one `[[tracks]]` table per track. Edit the title, date, description and tags in the file. Run `just mixtape` again on the same folder to update the tracks; it keeps the title, date, description and tags.
 
 ```
 night-drive/
@@ -284,7 +287,7 @@ night-drive/
 ```
 
 ```toml
-kind = "playlist"
+kind = "mixtape"
 title = "Night drive"
 date = 2026-12-17T20:00:00Z
 description = "For the long way home."
@@ -302,8 +305,8 @@ Rules:
 
 - The folder holds `manifest.toml` and at most one image (the cover). Other files fail the upload. The cover is converted like any image.
 - `source` and a track `url` must be `https` links. Each track needs `title` and `artist`. Other track keys fail the upload.
-- The processor builds the polyphony link and its QR code (`qr.svg`, with `qrencode`). A QR code holds about 2.9 KB: a long playlist gets the links only.
-- In either editor, select **playlist**. Add or edit tracks. Use **up** and **down** to change their order. Add one cover image or leave the media grid empty. Publishing updates the Polyphony links and QR code.
+- The processor builds the polyphony link and its QR code (`qr.svg`, with `qrencode`). A QR code holds about 2.9 KB: a long mixtape gets the links only.
+- In either editor, select **mixtape**. Add or edit tracks. Use **up** and **down** to change their order. Add one cover image or leave the media grid empty. Publishing updates the Polyphony links and QR code.
 
 ## 6. Make it go live
 
@@ -321,7 +324,7 @@ just upload path/to/2026-11
 just logs
 ```
 
-Success prints `Published series 2026-11` (or `piece`, `writing`). The page is live at `https://gallery.0xbf.ch/series/2026-11/`. No commit, tag or image build is needed.
+Success prints `Published album 2026-11` (or `piece`, `mixtape`). The page is live at `https://gallery.0xbf.ch/albums/2026-11/`. No commit, tag or image build is needed.
 
 Video conversion is slow (lossless VP9 on the Pi). A minute of video can take many minutes. The site keeps serving the old build until the new build is complete.
 
@@ -358,7 +361,7 @@ The grid, the homepage cards and the piece stage show resized lossy WebP preview
 
 Hugo does not build pages with a date in the future. A future-dated item appears only at the first rebuild after that date. Rebuilds happen on upload, `just rebuild` or pod restart.
 
-Preview templates or a writing locally with repo content:
+Preview templates or a piece locally with repo content:
 
 ```nu
 just serve   # http://localhost:4173
@@ -372,11 +375,11 @@ publish. The rest of this section is the manual way.
 A slug can be uploaded once. A second upload with the same slug fails with `an item with this slug already exists`. To replace or delete, remove the bundle and the original, then rebuild:
 
 ```nu
-kubectl -n exhib exec deploy/exhib -- rm -rf /data/content/series/2026-11 /data/originals/series/2026-11
+kubectl -n exhib exec deploy/exhib -- rm -rf /data/content/albums/2026-11 /data/originals/album/2026-11
 just rebuild
 ```
 
-Sections and original folders: `series` / `series`, `pieces` / `piece`, `writings` / `writing`, `playlists` / `playlist`. Then `just upload` the corrected folder if you replace it. Your local folder still holds `manifest.toml`, so `just manifest` reopens it with the old values.
+Section and original folders: `albums` / `album`, `pieces` / `piece`, `mixtapes` / `mixtape`.
 
 A bundle with no upload original (seeded from the repo or added by hand) is replaced by an upload with the same slug.
 
@@ -408,8 +411,8 @@ Common reasons:
 - `date` written as a string (`"2026-11-07"`).
 - Slug with uppercase or underscores.
 - `thumbnail` names a file not in the upload.
-- No supported media in a series or piece folder.
-- Writing: zero or several `.md` files, extra files, or front matter in the body.
+- An album without media or a piece without media or text.
+- A piece with several `.md` files or front matter in the body.
 - `[[media]]` uses `weight` or `order` instead of `position`.
 
 ## 9. How the pipeline works
@@ -430,9 +433,8 @@ Upload path, step by step:
 2. **Detect** (`exhib/watch.py`). Every 3 s, takes non-hidden folders in `/data/incoming`, sorted, one at a time.
 3. **Validate** (`exhib/bundle.py: read_manifest`, `publish_bundle`). Slug format, `kind`, `title`, TOML datetime `date`, no existing `/data/originals/<kind>/<slug>`.
 4. **Write the bundle** in `/data/content/<section>/<slug>/`:
-   - Writing (`write_writing`): checks the one `.md` body, then writes `index.md` = front matter from the manifest + body.
-   - Playlist (`write_playlist`): checks `source` and the `[[tracks]]`, builds the polyphony share link and `qr.svg`, converts the cover (if any) like a piece, then writes `index.md` with the tracks in the front matter.
-   - Series or piece (`write_media_bundle`): converts each file (`exhib/media.py`) into a scratch dir `.converted/`, then writes `_index.md` (series) or `index.md` (piece).
+   - Mixtape (`write_mixtape`): checks `source` and the `[[tracks]]`, builds the polyphony share link and `qr.svg`, converts the cover (if any) like a piece, then writes `index.md` with the tracks in the front matter.
+   - Album or piece (`write_media_bundle`): converts images and videos, copies audio and adds the optional Markdown body to a piece.
      - Images: `cwebp -lossless -exact -m 4 -q 50` to WebP (the pixels are exact at any effort; this one is faster than `-m 6` and not larger). HEIC/HEIF decode first with `heif-convert`; AVIF via `ffmpeg`. Then `exhib/metadata.py` replaces all metadata with the kept set from the source (camera, lens, exposure, flash, dates, GPS, orientation, ICC profile) and adds XMP City and Country from the GPS (`exhib/places.py`, offline GeoNames table).
      - Video: `ffmpeg` to WebM. Quality-targeted VP9 (`-crf 32 -b:v 0 -deadline good -cpu-used 4 -row-mt 1`): camera footage defeats lossless compression, and a 10 MB clip became 550 MB. The long side is capped at 1920 px (never upscaled; current phone clips are 1080p, so nothing is scaled). 10-bit HLG sources stay 10-bit VP9, so HDR clips keep their look; 8-bit sources become `yuv420p`. Only the first decodable audio track is mapped: phone clips carry audio tracks with no decoder (Apple spatial sound, `apac`), sometimes first. Opus 128k audio, metadata kept. Poster: frame at 1 s (falls back to frame 0) from the converted WebM, to lossless WebP, with its orientation reset so its dimensions match the served pixels.
      - Small copies (`exhib/variants.py`): after conversion, each image gets lossy WebP copies (480/960/1920/2880 px, q80) and a 24 px blur, named `<stem>.<hash>.w<width>.webp`. Templates link the copies; Hugo resizes nothing at build time.
@@ -449,7 +451,7 @@ Any error in steps 3 to 8 removes the bundle and pending original and parks the 
 
 `just rebuild` runs steps 7 and 8 only (`exhib rebuild`).
 
-Generated front matter for a series with one image and one video. With `sort = "date"` the block also has `sort = "date"`; a video with a capture date gets `date = "…"` in its params:
+Generated front matter for an album with one image and one video. With `sort = "date"` the block also has `sort = "date"`; a video with a capture date gets `date = "…"` in its params:
 
 ```toml
 +++
@@ -488,10 +490,11 @@ role = "poster"
 +++
 ```
 
-Generated `index.md` for a writing:
+Generated `index.md` for a text piece:
 
 ```markdown
 +++
+piece_type = "essay"
 title = "Field notes"
 date = 2026-11-08T12:00:00+00:00
 description = "Optional summary. *Markdown* is supported."
@@ -537,4 +540,4 @@ Infra contract (`bfeitknecht/infra`, `kubernetes/applications/exhib/`): one cont
 
 - Uploaded videos get no animated `preview` WebP. Grid tiles fall back to an autoplaying `<video>`. The placeholder previews were made by hand.
 - No in-place update of an uploaded item; delete and re-upload (§7).
-- No k8up Schedule for exhib. `/data/originals` holds the only copy of uploaded originals and writings.
+- No k8up Schedule for exhib. `/data/originals` holds the only copy of uploaded originals and Markdown bodies.

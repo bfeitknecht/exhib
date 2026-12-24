@@ -1,12 +1,6 @@
-{{/* One tag: the tagged pieces, series, writings and playlists, newest
-     first, as the same cards as the homepage (writings and playlists stay
-     text-only).
-     Kind "term". Reached from any #tag link on the site. */}}
 {{ define "main" }}
 <main class="archive">
   <h1><a class="tag-heading" href="{{ "/tags/" | relURL }}">#{{ .LinkTitle }}</a></h1>
-  <div class="timeline">
-    {{- range sort .Pages "Date" "desc" }}{{ partial "listing/item-card.html" . }}{{ end }}
-  </div>
+  {{ partial "listing/timeline.html" .Pages }}
 </main>
 {{ end }}

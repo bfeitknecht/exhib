@@ -3,9 +3,8 @@
 {{- $current := .Section | default "" -}}
 <nav class="view-nav" aria-label="Site">
   <a href="{{ "/" | relURL }}"{{ if .IsHome }} aria-current="page"{{ end }} aria-label="Everything">/</a>
-  <a href="{{ "/series/" | relURL }}"{{ if eq $current "series" }} aria-current="page"{{ end }} aria-label="Series">/series/</a>
+  <a href="{{ "/albums/" | relURL }}"{{ if eq $current "albums" }} aria-current="page"{{ end }} aria-label="Albums">/albums/</a>
   <a href="{{ "/pieces/" | relURL }}"{{ if eq $current "pieces" }} aria-current="page"{{ end }} aria-label="Pieces">/pieces/</a>
-  <a href="{{ "/writings/" | relURL }}"{{ if eq $current "writings" }} aria-current="page"{{ end }} aria-label="Writings">/writings/</a>
-  <a href="{{ "/playlists/" | relURL }}"{{ if eq $current "playlists" }} aria-current="page"{{ end }} aria-label="Playlists">/playlists/</a>
+  <a href="{{ "/mixtapes/" | relURL }}"{{ if eq $current "mixtapes" }} aria-current="page"{{ end }} aria-label="Mixtapes">/mixtapes/</a>
   <a href="{{ "/tags/" | relURL }}"{{ if eq $current "tags" }} aria-current="page"{{ end }} aria-label="Tags">/tags/</a>
 </nav>

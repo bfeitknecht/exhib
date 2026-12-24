@@ -20,14 +20,14 @@ manifest folder="uploads" *flags:
     exec uv run --quiet --project "{{ justfile_directory() }}" \
       exhib edit "$(cd "$FOLDER" && pwd)" {{ flags }}
 
-# Write the manifest of a playlist from a polyphony share link. Run again to update the tracks.
-playlist link folder:
+# Write the manifest of a mixtape from a polyphony share link. Run again to update the tracks.
+mixtape link folder:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "{{ invocation_directory() }}"
-    exec uv run --quiet --project "{{ justfile_directory() }}" exhib playlist "{{ link }}" "{{ folder }}"
+    exec uv run --quiet --project "{{ justfile_directory() }}" exhib mixtape "{{ link }}" "{{ folder }}"
 
-# Upload a slug folder (manifest.toml plus media, or plus one .md body for a writing). Needs kubectl for the cluster.
+# Upload a slug folder (manifest.toml plus media or a Markdown body). Needs kubectl for the cluster.
 upload folder:
     #!/usr/bin/env bash
     set -euo pipefail

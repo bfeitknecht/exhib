@@ -34,7 +34,7 @@ taxonomy = ["HTML"]
 term = ["HTML"]
 
 [params]
-description = "Pictures, videos, graphic designs, writings and playlists."
+description = "Albums, pieces and mixtapes."
 
 [taxonomies]
 tag = "tags"

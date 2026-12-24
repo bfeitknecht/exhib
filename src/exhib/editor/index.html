@@ -188,10 +188,9 @@
     <div class="mono bad" id="pathWarn" hidden></div>
   </div>
   <div class="seg" id="kinds" hidden>
-    <button type="button" data-kind="series">series</button>
+    <button type="button" data-kind="album">album</button>
     <button type="button" data-kind="piece">piece</button>
-    <button type="button" data-kind="writing">writing</button>
-    <button type="button" data-kind="playlist">playlist</button>
+    <button type="button" data-kind="mixtape">mixtape</button>
   </div>
 </header>
 
@@ -220,6 +219,10 @@
     <div>
       <label for="title">title</label>
       <input type="text" id="title">
+      <div id="typeField" hidden>
+        <label for="pieceType">type</label>
+        <input type="text" id="pieceType" placeholder="poem, video, graphic design…">
+      </div>
       <label for="date">date</label>
       <div class="when">
         <input type="text" id="date" maxlength="10" placeholder="DD/MM/YYYY" inputmode="numeric" autocomplete="off" aria-label="date">
@@ -238,13 +241,14 @@
         <div class="art" id="cardArt"></div>
         <h2 id="cardTitle"></h2>
         <time id="cardDate" class="muted"></time>
+        <div class="muted" id="cardType"></div>
         <div id="cardDesc" class="desc"></div>
         <div class="chips" id="cardTags"></div>
       </div>
     </aside>
   </section>
 
-  <section id="playlistSection" hidden>
+  <section id="mixtapeSection" hidden>
     <label for="source">source link (optional)</label>
     <input type="text" id="source" placeholder="https://…">
     <ol id="tracks"></ol>
@@ -261,7 +265,7 @@
     </div>
     <div class="grid" id="grid"></div>
     <p class="empty" id="emptyGrid" hidden>no media files yet.</p>
-    <div id="drop" hidden>add photos and videos: drop them anywhere on the page, or tap here to choose<input id="files" type="file" multiple accept="image/*,video/*,.heic,.heif" hidden></div>
+    <div id="drop" hidden>add images, videos or audio: drop them anywhere on the page, or tap here to choose<input id="files" type="file" multiple accept="image/*,video/*,audio/*,.heic,.heif" hidden></div>
     <ul id="uploads"></ul>
     <dialog class="detail" id="detail">
       <div class="dhead">
@@ -361,7 +365,7 @@ const ordered = () => {
   const dated = state.items.filter((i) => i.captured).sort((a, b) => (a.captured < b.captured ? -1 : a.captured > b.captured ? 1 : 0));
   return [...dated, ...state.items.filter((i) => !i.captured)];
 };
-const coverItem = () => state.kind === "series" && state.items.find((i) => i.name === state.thumbnail && i.included);
+const coverItem = () => state.kind === "album" && state.items.find((i) => i.name === state.thumbnail && i.included);
 const focusCss = () => `${state.thumbnail_focus[0]}% ${state.thumbnail_focus[1]}%`;
 const CARD = Math.SQRT2;
 
@@ -471,7 +475,11 @@ function artFor(item, opts = {}) {
   }
   const fallback = () => { const d = document.createElement("div"); d.className = "fallback"; d.textContent = item.name; return d; };
   let el;
-  if (item.type === "video") {
+  if (item.type === "audio") {
+    if (!opts.controls) return fallback();
+    el = document.createElement("audio");
+    Object.assign(el, { src: media(item.name), controls: true });
+  } else if (item.type === "video") {
     el = document.createElement("video");
     // #t=0.1 makes the browser paint a first frame without autoplay.
     Object.assign(el, { src: media(item.name) + (opts.autoplay || opts.controls ? "" : "#t=0.1"), muted: true, loop: true, playsInline: true, autoplay: !!opts.autoplay, controls: !!opts.controls });
@@ -492,13 +500,11 @@ function touch() { markDirty(); render(); }
 
 function renderKind() {
   for (const b of $("kinds").children) b.setAttribute("aria-pressed", b.dataset.kind === state.kind);
-  const writing = state.kind === "writing";
-  $("mediaSection").hidden = writing;
-  $("bodySection").hidden = !writing;
-  const playlist = state.kind === "playlist";
-  $("playlistSection").hidden = !playlist;
-  $("sorts").hidden = playlist;
-  $("cardArt").hidden = writing || (playlist && !included().length);
+  $("typeField").hidden = $("bodySection").hidden = state.kind !== "piece";
+  const mixtape = state.kind === "mixtape";
+  $("mixtapeSection").hidden = !mixtape;
+  $("sorts").hidden = mixtape;
+  $("cardArt").hidden = !included().some((i) => i.type !== "audio");
   $("mediaCount").textContent = `${included().length}/${state.items.length}`;
   for (const b of $("sorts").children) b.setAttribute("aria-pressed", b.dataset.sort === state.sort);
 }
@@ -595,6 +601,7 @@ function renderCardText() {
   const d = readWhen();
   $("tz").textContent = `${TZ} UTC${offsetOf(d || new Date())}`;
   $("cardDate").textContent = d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : "";
+  $("cardType").textContent = state.kind === "piece" ? $("pieceType").value : "";
   $("cardDesc").innerHTML = markdownify($("description").value);
   $("cardTags").replaceChildren(...state.tags.map((t) => Object.assign(document.createElement("span"), { className: "chip", textContent: t })));
 }
@@ -608,8 +615,8 @@ function renderCardArt() {
     const art = $("cardArt");
     art.replaceChildren();
     art.classList.remove("mosaic");
-    const items = included();
-    if (state.kind === "piece" || state.kind === "playlist" || cover) {
+    const items = included().filter((i) => i.type !== "audio");
+    if (state.kind === "piece" || state.kind === "mixtape" || cover) {
       const first = cover || items[0];
       if (first) art.append(artFor(first, { autoplay: true, eager: true }));
     } else {
@@ -640,7 +647,7 @@ function renderGrid() {
     badges.className = "badges";
     const add = (t) => badges.append(Object.assign(document.createElement("span"), { className: "badge", textContent: t }));
     if (item.included) add(String(shownOrder.filter((i) => i.included).indexOf(item) + 1));
-    if (item.type === "video") add("video");
+    if (item.type !== "image") add(item.type);
     if (isEdited(item)) add("edited");
     if (item === coverItem()) add("cover");
     const cap = Object.assign(document.createElement("span"), { className: "cap", textContent: shown(item) });
@@ -721,7 +728,7 @@ function renderDetail() {
   if (!selected) { if (dialog.open) dialog.close(); return; }
   if (!dialog.open) dialog.showModal();
   const isCover = selected === coverItem();
-  if (selected.type === "video" || selected !== editTarget) editing = false;
+  if (selected.type !== "image" || selected !== editTarget) editing = false;
   const key = editing ? `${slug}/${selected.name}/edit` : `${slug}/${selected.name}/${isCover}/${editSig(selected)}`;
   if (detailKey !== key) {
     detailKey = key;
@@ -763,7 +770,7 @@ function renderDetail() {
   $("itemPosition").disabled = !selected.included;
   $("itemPosition").max = included().length;
   if (document.activeElement !== $("itemPosition")) $("itemPosition").value = rank < 0 ? "" : rank + 1;
-  $("coverToggle").hidden = state.kind !== "series";
+  $("coverToggle").hidden = state.kind !== "album";
   $("coverToggle").setAttribute("aria-pressed", isCover);
   $("centerCrop").hidden = !isCover || editing;
 }
@@ -999,6 +1006,7 @@ function collect() {
     thumbnail: state.thumbnail,
     thumbnail_focus: state.thumbnail_focus,
     items: state.items.map(({ name, title, caption, included, rotate, crop }) => ({ name, title, caption, included, rotate, crop })),
+    piece_type: $("pieceType").value,
     body: $("body").value,
     source: $("source").value.trim(),
     tracks: state.tracks,
@@ -1055,7 +1063,7 @@ function folderCard(f) {
       art.append(thumbs.get(f.thumb));
     } else {
       art.classList.add("none");
-      art.textContent = f.kind === "writing" ? "writing" : "no picture";
+      art.textContent = "no picture";
     }
     a.append(art,
       Object.assign(document.createElement("span"), { className: "name", textContent: f.name }),
@@ -1113,6 +1121,7 @@ async function open(name, push = true) {
   $("title").value = state.title;
   showWhen(state.date ? new Date(state.date) : nowMinute());
   $("description").value = state.description;
+  $("pieceType").value = state.piece_type;
   $("body").value = state.body;
   $("source").value = state.source;
   renderTracks();
@@ -1208,7 +1217,7 @@ $("drop").addEventListener("click", () => $("files").click());
 $("files").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
 // Files dropped anywhere on the page go into the open item. Tile drags carry
 // text, not files, so reordering is not affected.
-const canDrop = (e) => web && state && state.kind !== "writing" && [...(e.dataTransfer?.types || [])].includes("Files");
+const canDrop = (e) => web && state && [...(e.dataTransfer?.types || [])].includes("Files");
 let dragDepth = 0;
 const dropping = (on) => { document.body.classList.toggle("dropping", on); $("drop").classList.toggle("over", on); };
 addEventListener("dragenter", (e) => { if (canDrop(e)) { e.preventDefault(); dragDepth++; dropping(true); } });
@@ -1372,7 +1381,7 @@ for (const [id, spec] of Object.entries(WHEN)) {
   });
 }
 $("now").onclick = () => { showWhen(nowMinute()); markDirty(); renderCardText(); };
-for (const id of ["title", "date", "time", "description", "body"]) $(id).addEventListener("input", () => { markDirty(); renderCardText(); });
+for (const id of ["title", "date", "time", "description", "body", "pieceType"]) $(id).addEventListener("input", () => { markDirty(); renderCardText(); });
 $("tagInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addTag(); }
   else if (e.key === "Backspace" && !$("tagInput").value && state.tags.length) { state.tags.pop(); touch(); }

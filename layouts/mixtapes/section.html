@@ -1,0 +1,10 @@
+{{ define "main" }}
+<main class="archive">
+  <h1>{{ .Title }}</h1>
+  {{ with .RegularPages }}
+    {{ partial "listing/timeline.html" . }}
+  {{ else }}
+    <p class="empty-state">No mixtapes yet.</p>
+  {{ end }}
+</main>
+{{ end }}

@@ -1,7 +1,7 @@
 # exhib
 
-The gallery at [gallery.0xbf.ch](https://gallery.0xbf.ch): pieces, series
-and writings. Hugo builds static pages. The only JavaScript is a small keyboard
+The gallery at [gallery.0xbf.ch](https://gallery.0xbf.ch): albums, pieces,
+mixtapes and tags. Hugo builds static pages. The only JavaScript is a small keyboard
 script for the viewer.
 
 ```mermaid
@@ -18,13 +18,15 @@ not need a new image.
 
 ## Publish
 
-Put the media in a folder with a lowercase slug name. Add `manifest.toml`:
+Put the media or Markdown body in a folder with a lowercase slug name. Add `manifest.toml`:
 
 ```toml
-kind = "series" # or "piece" or "writing"; a playlist: docs/manual.md 5.1
+kind = "album" # or "piece" or "mixtape"
 title = "Evening walks"
 date = 2026-11-07T18:30:00Z
 ```
+
+Pieces accept a free-text `piece_type`, such as `"poem"` or `"graphic design"`.
 
 ```sh
 just manifest path/to/folder   # edit the manifest in a browser

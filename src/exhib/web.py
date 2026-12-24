@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import glob
 import json
+import mimetypes
 import os
 import shutil
 import subprocess
@@ -43,7 +44,7 @@ from .editor import manifest
 from .editor.server import PAGE, Handler
 from .media import decode_upright
 from .paths import CONTENT, DATA, DRAFTS, INCOMING, ORIGINALS
-from .rules import SECTIONS, current_kind
+from .rules import SECTIONS, body_file, current_kind
 
 PORT = int(os.environ.get("UPLOAD_PORT", "8081"))
 USER = os.environ.get("UPLOAD_USER", "bf")
@@ -95,10 +96,8 @@ def published_thumb(slug: str, kind: str) -> str | None:
     The list shows it. It comes from the public site (same origin), so the
     list costs no ffmpeg run.
     """
-    if kind == "writing":
-        return None
     bundle = CONTENT / SECTIONS[kind] / slug
-    page = bundle / ("_index.md" if kind == "series" else "index.md")
+    page = bundle / ("_index.md" if kind == "album" else "index.md")
     try:
         front = tomllib.loads(page.read_text(encoding="utf-8").split("+++")[1])
     except OSError, IndexError, ValueError:
@@ -366,7 +365,7 @@ class WebHandler(Handler):
         return target
 
     def stream(self, source: Path) -> None:
-        """Videos as files, with byte ranges (Safari plays video only with ranges)."""
+        """Media files, with byte ranges (Safari plays video only with ranges)."""
         size = source.stat().st_size
         start, end = 0, size - 1
         ranged = self.headers.get("Range", "")
@@ -389,13 +388,7 @@ class WebHandler(Handler):
         self.send_response(HTTPStatus.PARTIAL_CONTENT if ranged else HTTPStatus.OK)
         self.send_header(
             "Content-Type",
-            "video/quicktime"
-            if source.suffix.lower() == ".mov"
-            else "video/webm"
-            if source.suffix.lower() == ".webm"
-            else "video/mp4"
-            if source.suffix.lower() in {".mp4", ".m4v"}
-            else "application/octet-stream",
+            mimetypes.guess_type(source.name)[0] or "application/octet-stream",
         )
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
@@ -467,12 +460,12 @@ class WebHandler(Handler):
         folder = self.folder()
         slug = folder.name
         data = tomllib.loads((folder / "manifest.toml").read_text())  # save first
-        if current_kind(data.get("kind")) not in KINDS:
+        kind = current_kind(data.get("kind"))
+        if kind not in KINDS:
             raise ValueError("manifest.toml has no valid kind")
-        if data["kind"] not in {"writing", "playlist"} and not manifest.media_files(
-            folder
-        ):
-            raise ValueError("no media files")
+        if kind != "mixtape" and not manifest.media_files(folder):
+            if kind != "piece" or not body_file(folder).is_file():
+                raise ValueError("add media or a piece body")
         with LOCK:
             if (INCOMING / slug).exists():
                 raise ValueError(f"{slug} is being published already")

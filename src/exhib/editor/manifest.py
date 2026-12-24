@@ -21,20 +21,20 @@ import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..playlist import track_lines
+from ..mixtape import track_lines
 from ..rules import (
     KINDS,
     SLUG,
-    current_kind,
+    body_file,
     humanize_stem,
     media_type,
     natural_key,
+    normalize_manifest,
     toml_string,
 )
 
 __all__ = ["KINDS", "SLUG", "media_type", "natural_key"]
 
-BODY_FILE = "body.md"
 # Default crop of the cover: centered. Not written to the manifest.
 CENTER = [50, 50]
 
@@ -129,11 +129,6 @@ def capture_dates(files: list[Path]) -> dict[str, str | None]:
                 dates[name] = value[:19]
                 break
     return dates
-
-
-def body_file(folder: Path) -> Path:
-    bodies = sorted(p for p in folder.glob("*.md") if not p.name.startswith("."))
-    return bodies[0] if len(bodies) == 1 else folder / BODY_FILE
 
 
 def child(root: Path, name: str) -> Path:
@@ -251,13 +246,16 @@ def load_state(folder: Path) -> dict:
         included = set(names)
     by_name = {p.name: p for p in files}
     dates = capture_dates(files)
-    body = body_file(folder)
-    kind = current_kind(manifest.get("kind"))
+    normalize_manifest(manifest)
+    kind = manifest["kind"]
+    body = body_file(folder) if kind not in {"album", "mixtape"} else folder / "body.md"
     if kind not in KINDS:
         kind = (
-            "writing"
-            if not files and body.is_file()
-            else ("piece" if len(files) == 1 else "series")
+            "piece"
+            if len(files) == 1
+            or body.is_file()
+            or any(media_type(f) == "audio" for f in files)
+            else "album"
         )
     date = manifest.get("date")
     return {
@@ -266,6 +264,7 @@ def load_state(folder: Path) -> dict:
         "slug_ok": bool(SLUG.fullmatch(folder.name)),
         "has_manifest": path.is_file(),
         "kind": kind,
+        "piece_type": manifest.get("piece_type", ""),
         "title": manifest.get("title") or humanize_stem(folder.name),
         "date": iso(date) if isinstance(date, datetime) else None,
         "description": manifest.get("description", ""),
@@ -306,7 +305,7 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
     """Validate editor data. Return (manifest text, body text or None)."""
     kind = data.get("kind")
     if kind not in KINDS:
-        raise ValueError("kind must be series, piece, writing or playlist")
+        raise ValueError("kind must be album, piece or mixtape")
     title = str(data.get("title") or "").strip()
     if not title:
         raise ValueError("title is required")
@@ -322,22 +321,23 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
     if tags:
         lines.append("tags = [" + ", ".join(toml_string(t) for t in tags) + "]")
 
-    if kind == "writing":
-        body = str(data.get("body") or "")
-        if not body.strip():
-            raise ValueError("a writing needs a body")
-        if body.lstrip().startswith(("+++", "---")):
+    body = None
+    if kind == "piece":
+        label = str(data.get("piece_type") or "").strip()
+        if label:
+            lines.append(f"piece_type = {toml_string(label)}")
+        text_body = str(data.get("body") or "")
+        if text_body.lstrip().startswith(("+++", "---")):
             raise ValueError("the body must not have front matter")
-        if media_files(folder):
-            raise ValueError("a writing takes no media; move the media files out")
-        return "\n".join(lines) + "\n", body.rstrip("\n") + "\n"
+        if body_file(folder).is_file() or text_body.strip():
+            body = text_body.rstrip("\n") + "\n"
 
-    if kind != "playlist" and data.get("sort") == "date":
+    if kind != "mixtape" and data.get("sort") == "date":
         lines.append('sort = "date"')
     names = [p.name for p in media_files(folder)]
     items = [i for i in data.get("items") or [] if i.get("name") in names]
     chosen = [i for i in items if i.get("included")]
-    if kind == "playlist":
+    if kind == "mixtape":
         lines += track_lines(
             {"source": data.get("source") or None, "tracks": data.get("tracks")}
         )
@@ -345,12 +345,15 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
             return "\n".join(lines) + "\n", None
         if len(names) != 1 or media_type(folder / names[0]) != "image" or not chosen:
             raise ValueError(
-                "a playlist takes one optional cover image; remove extra files"
+                "a mixtape takes one optional cover image; remove extra files"
             )
     if not chosen:
-        raise ValueError("select at least one media file")
+        if not body or not body.strip():
+            raise ValueError("select media or add a body to the piece")
+        if names:
+            lines.append("media = []")
     thumbnail = str(data.get("thumbnail") or "")
-    if kind == "series" and thumbnail:
+    if kind == "album" and thumbnail:
         if thumbnail not in {i["name"] for i in chosen}:
             raise ValueError("the thumbnail must be an included file")
         lines.append(f"thumbnail = {toml_string(thumbnail)}")
@@ -362,9 +365,10 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
         return str(item.get(key) or "").strip()
 
     for item in chosen:
-        if media_type(folder / item["name"]) == "video" and (
-            item.get("rotate") or item.get("crop")
-        ):
+        file_type = media_type(folder / item["name"])
+        if file_type == "audio" and kind != "piece":
+            raise ValueError("audio files belong in pieces")
+        if file_type != "image" and (item.get("rotate") or item.get("crop")):
             raise ValueError(f"rotate and crop apply to images only: {item['name']}")
         edit_of(item)  # Reject a bad value now, not at upload.
 
@@ -390,7 +394,7 @@ def render(folder: Path, data: dict) -> tuple[str, str | None]:
             if crop:
                 lines.append("crop = [" + ", ".join(str(v) for v in crop) + "]")
             lines.append(f"position = {index}")
-    return "\n".join(lines) + "\n", None
+    return "\n".join(lines) + "\n", body
 
 
 def save(folder: Path, data: dict) -> str:

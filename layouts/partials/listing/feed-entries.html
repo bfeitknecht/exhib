@@ -1,9 +1,8 @@
-{{/* Return all pieces and series, sorted newest first.
+{{/* Return albums, pieces and mixtapes, sorted newest first.
      The home page and the RSS and Atom feeds use this list. */}}
 {{- $entries := where site.RegularPages "Section" "pieces" -}}
-{{- $entries = $entries | append (where site.RegularPages "Section" "writings") -}}
-{{- $entries = $entries | append (where site.RegularPages "Section" "playlists") -}}
-{{- with site.GetPage "/series" -}}
+{{- $entries = $entries | append (where site.RegularPages "Section" "mixtapes") -}}
+{{- with site.GetPage "/albums" -}}
   {{- range .Sections -}}{{- $entries = $entries | append . -}}{{- end -}}
 {{- end -}}
 {{- return sort $entries "Date" "desc" -}}

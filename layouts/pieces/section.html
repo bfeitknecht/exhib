@@ -2,9 +2,7 @@
 <main class="archive">
   <h1>{{ .Title }}</h1>
   {{ with .RegularPages }}
-    <div class="timeline">
-      {{ range sort . "Date" "desc" }}{{ partial "listing/item-card.html" . }}{{ end }}
-    </div>
+    {{ partial "listing/timeline.html" . }}
   {{ else }}
     <p class="empty-state">No pieces yet.</p>
   {{ end }}

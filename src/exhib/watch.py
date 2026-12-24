@@ -33,10 +33,10 @@ def update_page(page: Path, text: str) -> None:
 
 
 def import_placeholders() -> None:
-    """Give the bundled series an editable original once, also on old volumes."""
-    folder = CONTENT / "series/placeholders"
+    """Give the bundled album an editable original once, also on old volumes."""
+    folder = CONTENT / "albums/placeholders"
     page = folder / "_index.md"
-    original = ORIGINALS / "series/placeholders"
+    original = ORIGINALS / "album/placeholders"
     if original.exists() or not page.is_file():
         return
     text = page.read_text()
@@ -65,7 +65,7 @@ def import_placeholders() -> None:
             )
         data["items"] = sorted(items, key=lambda item: item["position"])
         data["date"] = manifest.iso(data["date"])
-        data["kind"] = "series"
+        data["kind"] = "album"
         if "2026" in data.get("tags", []):
             data["tags"].remove("2026")
             tags = ", ".join(toml_string(t) for t in data["tags"])
@@ -79,6 +79,36 @@ def import_placeholders() -> None:
         draft.rename(original)
 
 
+def migrate_writings() -> None:
+    # Check both trees before moving any slug. Keep the old section index outside Hugo.
+    moves = []
+    for source, target in (
+        (CONTENT / "writings", CONTENT / "pieces"),
+        (ORIGINALS / "writing", ORIGINALS / "piece"),
+    ):
+        if not source.exists():
+            continue
+        for item in source.iterdir():
+            if item.is_dir():
+                dest = target / item.name
+                if dest.exists():
+                    raise FileExistsError(f"Cannot move {item} to {dest}")
+                moves.append((item, dest))
+    for item, dest in moves:
+        page = item / "index.md"
+        if item.parent == CONTENT / "writings" and page.is_file():
+            text = page.read_text()
+            if not text.startswith("+++\n"):
+                raise ValueError(f"Expected TOML front matter in {page}")
+            if not text.startswith("+++\npiece_type = "):
+                update_page(page, '+++\npiece_type = "writing"\n' + text[4:])
+        dest.parent.mkdir(exist_ok=True)
+        item.rename(dest)
+    old = CONTENT / "writings"
+    if old.exists():
+        old.rename(CONTENT.parent / ".writings")
+
+
 def prepare_library() -> None:
     for path in (INCOMING, CONTENT, ORIGINALS, PUBLIC):
         path.mkdir(parents=True, exist_ok=True)
@@ -86,23 +116,37 @@ def prepare_library() -> None:
     seed = APP / "content"
     if not any(CONTENT.iterdir()) and seed.is_dir():
         shutil.copytree(seed, CONTENT, dirs_exist_ok=True)
-    for old, new in (
-        (CONTENT / "collections", CONTENT / "series"),
-        (ORIGINALS / "collection", ORIGINALS / "series"),
+    for root, old, new in (
+        (CONTENT, "collections", "albums"),
+        (CONTENT, "series", "albums"),
+        (CONTENT, "playlists", "mixtapes"),
+        (ORIGINALS, "collection", "album"),
+        (ORIGINALS, "series", "album"),
+        (ORIGINALS, "playlist", "mixtape"),
     ):
-        if old.exists():
-            if new.exists():
-                raise FileExistsError(f"Cannot merge {old} into {new}")
-            old.rename(new)
-    index = CONTENT / "series" / "_index.md"
-    if index.is_file():
-        text = index.read_text()
-        if 'title = "Collections"' in text:
-            update_page(
-                index, text.replace('title = "Collections"', 'title = "Series"', 1)
-            )
-    # Published playlists keep the old host in both the page and its QR code.
-    for page in CONTENT.glob("playlists/*/index.md"):
+        source, target = root / old, root / new
+        if source.exists():
+            if target.exists():
+                raise FileExistsError(f"Cannot merge {source} into {target}")
+            source.rename(target)
+    for section, titles in (
+        ("albums", ("Collections", "Series")),
+        ("mixtapes", ("Playlists",)),
+    ):
+        index = CONTENT / section / "_index.md"
+        if index.is_file():
+            text = index.read_text()
+            for title in titles:
+                if f'title = "{title}"' in text:
+                    update_page(
+                        index,
+                        text.replace(
+                            f'title = "{title}"', f'title = "{section.title()}"', 1
+                        ),
+                    )
+    migrate_writings()
+    # Published mixtapes keep the old host in both the page and its QR code.
+    for page in CONTENT.glob("mixtapes/*/index.md"):
         text = page.read_text()
         old_host = 'share = "https://audiopoly.0xbf.ch/'
         if old_host in text:

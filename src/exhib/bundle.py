@@ -28,16 +28,18 @@ from .media import (
     video_aspect_ratio,
 )
 from .paths import APP, CONTENT, DATA, DRAFTS, ORIGINALS, PUBLIC, RESOURCES, TRASH
-from .playlist import checked_tracks
+from .mixtape import checked_tracks
 from .rules import (
     IMAGE_EXTS,
     SECTIONS,
     SLUG,
     VIDEO_EXTS,
+    body_file,
     current_kind,
     humanize_stem,
     media_type,
     natural_key,
+    normalize_manifest,
     toml_string,
 )
 from .variants import VARIANT, digest, make_variants
@@ -64,14 +66,11 @@ def collect_media(package: Path) -> list[dict]:
     # No [[media]] tables in the manifest: every supported file in the
     # folder becomes an item, in natural filename order, titled after the
     # filename. The position follows the index (set later).
-    entries = [
+    return [
         {"file": p.name, "title": humanize_stem(p.stem)}
         for p in visible_files(package)
         if media_type(p)
     ]
-    if not entries:
-        raise ValueError("no supported media files in the folder")
-    return entries
 
 
 def read_manifest(package: Path) -> dict:
@@ -82,9 +81,9 @@ def read_manifest(package: Path) -> dict:
     if not manifest_path.is_file():
         raise ValueError("manifest.toml is missing")
     manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["kind"] = current_kind(manifest.get("kind"))
+    normalize_manifest(manifest)
     if manifest.get("kind") not in SECTIONS:
-        raise ValueError("kind must be 'piece', 'series', 'writing' or 'playlist'")
+        raise ValueError("kind must be 'piece', 'album' or 'mixtape'")
     if not manifest.get("title"):
         raise ValueError("manifest.toml must include a title")
     if not isinstance(manifest.get("date"), datetime):
@@ -102,6 +101,8 @@ def build_front_matter(
     lines.append(f"date = {date.isoformat()}")
     if manifest.get("description"):
         lines.append(f"description = {toml_string(manifest['description'])}")
+    if manifest["kind"] == "piece" and manifest.get("piece_type"):
+        lines.append(f"piece_type = {toml_string(manifest['piece_type'])}")
     tags = manifest.get("tags")
     if tags:
         if not isinstance(tags, list) or not all(
@@ -112,11 +113,11 @@ def build_front_matter(
     sort = manifest.get("sort", "position")
     if sort not in {"position", "date"}:
         raise ValueError("sort must be 'position' or 'date'")
-    if sort == "date" and manifest["kind"] in {"piece", "series"}:
+    if sort == "date" and manifest["kind"] in {"piece", "album"}:
         # Media order on the page: capture date, then position. Default is
         # position only.
         lines.append('sort = "date"')
-    if manifest["kind"] == "series" and thumbnail:
+    if manifest["kind"] == "album" and thumbnail:
         lines.append(f"thumbnail = {toml_string(thumbnail)}")
         focus = manifest.get("thumbnail_focus")
         if focus is not None:
@@ -129,8 +130,8 @@ def build_front_matter(
             ):
                 raise ValueError("thumbnail_focus must be [x, y] in percent (0-100)")
             lines.append(f"thumbnail_focus = [{round(focus[0])}, {round(focus[1])}]")
-    if manifest["kind"] == "playlist":
-        # Validated by write_playlist. Hugo reserves url, so: source.
+    if manifest["kind"] == "mixtape":
+        # Validated by write_mixtape. Hugo reserves url, so: source.
         for key in ("source", "share"):
             if manifest.get(key):
                 lines.append(f"{key} = {toml_string(manifest[key])}")
@@ -158,7 +159,7 @@ def build_front_matter(
         ):
             if row.get(key):
                 lines.append(f"{key} = {toml_string(row[key])}")
-    if manifest["kind"] == "playlist":
+    if manifest["kind"] == "mixtape":
         for track in manifest["tracks"]:
             lines += ["", "[[tracks]]"]
             lines += [f"{k} = {toml_string(v)}" for k, v in track.items()]
@@ -230,20 +231,14 @@ def build_and_publish() -> None:
     shutil.rmtree(backup, ignore_errors=True)
 
 
-def write_writing(package: Path, manifest: dict, bundle_dir: Path) -> None:
-    # A writing upload is manifest.toml plus exactly one markdown body.
-    files = [p for p in visible_files(package) if p.name != "manifest.toml"]
-    bodies = [p for p in files if p.suffix.lower() == ".md"]
-    if len(bodies) != 1:
-        raise ValueError("a writing needs exactly one .md file for the body")
-    extra = [p.name for p in files if p != bodies[0]]
-    if extra:
-        raise ValueError(f"a writing takes no other files: {', '.join(extra)}")
-    body = bodies[0].read_text(encoding="utf-8")
+def piece_body(package: Path) -> str:
+    path = body_file(package)
+    if not path.is_file():
+        return ""
+    body = path.read_text(encoding="utf-8")
     if body.lstrip().startswith(("+++", "---")):
         raise ValueError("the body must not have front matter; put it in manifest.toml")
-    page = build_front_matter(manifest, [], None) + "\n" + body.lstrip("\n")
-    (bundle_dir / "index.md").write_text(page, encoding="utf-8")
+    return "\n" + body.lstrip("\n")
 
 
 POLYPHONY = "https://polyphony.0xbf.ch/"
@@ -253,7 +248,7 @@ QR = "qr.svg"
 
 
 def share_link(name: str, source: str | None, tracks: list[dict]) -> str:
-    """The polyphony link that carries the playlist in its fragment.
+    """The polyphony link that carries the mixtape in its fragment.
 
     Format (fixed by polyphony): #v1.<base64url, no padding, of raw DEFLATE
     of the UTF-8 JSON {name, source?, tracks: [{title, artist, album?, isrc?}]}>.
@@ -271,7 +266,7 @@ def share_link(name: str, source: str | None, tracks: list[dict]) -> str:
 def write_qr(link: str, target: Path) -> bool:
     """Write the QR code of link as SVG. False if it does not fit in one."""
     if not shutil.which("qrencode"):
-        print("qrencode is missing: the playlist gets no QR code", flush=True)
+        print("qrencode is missing: the mixtape gets no QR code", flush=True)
         return False
     done = subprocess.run(
         [
@@ -298,18 +293,18 @@ def write_qr(link: str, target: Path) -> bool:
     return not done.returncode
 
 
-def write_playlist(
+def write_mixtape(
     package: Path, manifest: dict, bundle_dir: Path, published: Published | None
 ) -> None:
-    # A playlist upload is manifest.toml, the track list, and at most one
+    # A mixtape upload is manifest.toml, the track list, and at most one
     # cover image.
     files = [p for p in visible_files(package) if p.name != "manifest.toml"]
     covers = [p for p in files if media_type(p) == "image"]
     extra = [p.name for p in files if p not in covers]
     if extra:
-        raise ValueError(f"a playlist takes only one cover image: {', '.join(extra)}")
+        raise ValueError(f"a mixtape takes only one cover image: {', '.join(extra)}")
     if len(covers) > 1:
-        raise ValueError("a playlist takes at most one cover image")
+        raise ValueError("a mixtape takes at most one cover image")
     source = manifest.get("source")
     clean = checked_tracks(manifest)
     share = share_link(str(manifest["title"]), source, clean)
@@ -330,7 +325,7 @@ def write_playlist(
             or len(cover) != 1
             or cover[0].get("file") != covers[0].name
         ):
-            raise ValueError("playlist media must refer to its cover image")
+            raise ValueError("mixtape media must refer to its cover image")
         write_media_bundle(
             package, manifest | {"media": cover}, bundle_dir, published, qr
         )
@@ -418,6 +413,8 @@ def convert_all(
 
 def output_names(source: Path) -> list[str]:
     """The files a source becomes. Image masters (and posters) come last."""
+    if media_type(source) == "audio":
+        return [source.name]
     if source.suffix.lower() in VIDEO_EXTS:
         return [source.stem + ".webm", source.stem + "-poster.webp"]
     return [source.stem + ".webp"]
@@ -483,11 +480,18 @@ def write_media_bundle(
     extra_rows: list[dict] | None = None,
 ) -> None:
     kind = manifest["kind"]
+    body = piece_body(package) if kind == "piece" else ""
     media = manifest.get("media")
     if media is None:
         media = collect_media(package)
-    elif not isinstance(media, list) or not media:
-        raise ValueError("manifest.toml: [[media]] must be a non-empty list")
+    if not isinstance(media, list):
+        raise ValueError("manifest.toml: media must be a list")
+    if not media and not body.strip():
+        raise ValueError(
+            "a piece needs media or text"
+            if kind == "piece"
+            else "select at least one media file"
+        )
     for old in ("order", "weight"):
         if any(old in entry for entry in media):
             raise ValueError(f"[[media]] {old} is renamed to position")
@@ -499,7 +503,7 @@ def write_media_bundle(
     edits: list[tuple] = []
     outputs: dict[str, str] = {}
     # Keep the bundled artwork and its video previews at their original URLs.
-    seed = APP / "content/series" / package.name
+    seed = APP / "content/albums" / package.name
     bundled = {}
     if package.name == "placeholders" and (seed / "_index.md").is_file():
         front = tomllib.loads(
@@ -518,6 +522,8 @@ def write_media_bundle(
         ext = source.suffix.lower()
         if not media_type(source):
             raise ValueError(f"unsupported media type: {source.suffix}")
+        if media_type(source) == "audio" and kind != "piece":
+            raise ValueError("audio files belong in pieces")
         edit = parse_edit(entry)
         if any(edit) and ext not in IMAGE_EXTS:
             raise ValueError(f"rotate and crop apply to images only: {entry['file']}")
@@ -545,6 +551,8 @@ def write_media_bundle(
 
     def convert(index: int) -> tuple[Path, ...]:
         source = sources[index]
+        if media_type(source) == "audio":
+            return (shutil.copyfile(source, converted / source.name),)
         if source.suffix.lower() in IMAGE_EXTS:
             image = convert_image(source, converted, *edits[index])
             made: tuple[Path, ...] = (image,)
@@ -558,7 +566,7 @@ def write_media_bundle(
     results: dict[int, tuple[Path, ...]] = {}
     if published is not None:
         for index, entry in enumerate(media):
-            if index in originals:
+            if index in originals or media_type(sources[index]) == "audio":
                 continue
             made = published.reuse(
                 str(entry["file"]), sources[index], edits[index], converted
@@ -597,7 +605,7 @@ def write_media_bundle(
         made = results[index]
         row["file"] = made[0].name
         if len(made) == 1:
-            rows.append(row | {"caption": caption, "kind": "image"})
+            rows.append(row | {"caption": caption, "kind": media_type(source)})
         else:
             output, poster = made
             rows.append(
@@ -626,9 +634,9 @@ def write_media_bundle(
         thumbnail = source_to_output.get(Path(str(thumbnail_source)).name)
         if not thumbnail:
             raise ValueError("thumbnail must refer to a listed media file")
-    page_file = bundle_dir / ("_index.md" if kind == "series" else "index.md")
+    page_file = bundle_dir / ("_index.md" if kind == "album" else "index.md")
     page_file.write_text(
-        build_front_matter(manifest, rows + (extra_rows or []), thumbnail),
+        build_front_matter(manifest, rows + (extra_rows or []), thumbnail) + body,
         encoding="utf-8",
     )
 
@@ -686,18 +694,15 @@ def publish_bundle(package: Path) -> None:
     shutil.rmtree(backup, ignore_errors=True)
     swapped = False
     try:
-        if kind == "writing":
-            write_writing(package, manifest, staging)
+        published = (
+            Published(ORIGINALS / replace / slug, old_bundle)
+            if replace and old_bundle
+            else None
+        )
+        if kind == "mixtape":
+            write_mixtape(package, manifest, staging, published)
         else:
-            published = (
-                Published(ORIGINALS / replace / slug, old_bundle)
-                if replace and old_bundle
-                else None
-            )
-            if kind == "playlist":
-                write_playlist(package, manifest, staging, published)
-            else:
-                write_media_bundle(package, manifest, staging, published)
+            write_media_bundle(package, manifest, staging, published)
         shutil.copytree(
             package,
             original_pending,

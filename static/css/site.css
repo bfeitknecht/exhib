@@ -44,7 +44,7 @@ html {
   }
   .item-preview img,
   .preview-grid img,
-  .series-photo img,
+  .album-photo img,
   .global-header a,
   .site-footer a,
   .close-detail,
@@ -80,10 +80,9 @@ img.lq {
 .site-header,
 .timeline,
 .archive,
-.series-page,
+.album-page,
 .piece-page,
-.writing-page,
-.playlist-page {
+.mixtape-page {
   width: 100%;
   max-width: 100rem;
   margin-inline: auto;
@@ -172,7 +171,7 @@ img.lq {
   object-fit: cover;
 }
 .item-preview > video,
-.series-photo > video {
+.album-photo > video {
   pointer-events: none;
 }
 .preview-grid {
@@ -214,6 +213,12 @@ img.lq {
 .item-copy h2 a {
   text-decoration: none;
 }
+.piece-type {
+  display: block;
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.piece-type,
 .item-copy time,
 .page-intro time {
   color: var(--muted);
@@ -249,26 +254,30 @@ img.lq {
   font-size: clamp(1.1rem, 1.8vw, 1.5rem);
   line-height: 1.4;
 }
-/* ── Writings ── */
-.writing-body {
+.piece-page audio {
+  display: block;
+  width: min(100%, 40rem);
+  margin: 1rem 0;
+}
+.piece-body {
   max-width: 46ch;
 }
-.writing-body p {
+.piece-body p {
   margin: 0 0 1.25em;
   font-size: 1.05rem;
   line-height: 1.7;
   white-space: pre-line;
 }
-.writing-body p:last-child {
+.piece-body p:last-child {
   margin-bottom: 0;
 }
-/* ── Playlists ── */
-.playlist-cover {
+/* ── Mixtapes ── */
+.mixtape-cover {
   width: min(100%, 32rem);
   aspect-ratio: var(--image-ratio, 1);
   margin-bottom: 2rem;
 }
-.playlist-cover img {
+.mixtape-cover img {
   display: block;
   width: 100%;
   height: 100%;
@@ -302,7 +311,7 @@ img.lq {
   display: block;
   font: 400 0.8rem/1.4 var(--mono);
 }
-.playlist-share {
+.mixtape-share {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -312,33 +321,33 @@ img.lq {
   border-top: 1px solid var(--muted);
 }
 /* A QR code needs dark modules on a light ground, in dark mode too. */
-.playlist-qr {
+.mixtape-qr {
   width: 10rem;
   height: 10rem;
   padding: 0.5rem;
   background: #fff;
 }
-.playlist-links {
+.mixtape-links {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
   font: 400 0.9rem/1.4 var(--mono);
 }
-/* ── Series grid & video placeholders ── */
-.series-grid {
+/* ── Album grid & video placeholders ── */
+.album-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
 }
-.series-photo {
+.album-photo {
   position: relative;
   display: block;
   aspect-ratio: 1.41421356 / 1;
   overflow: hidden;
   background: var(--bg);
 }
-.series-photo img,
-.series-photo video {
+.album-photo img,
+.album-photo video {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -527,7 +536,7 @@ img.lq {
     margin-top: 2rem;
     font-size: 0.72rem;
   }
-  .series-grid {
+  .album-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .item-copy {
@@ -556,18 +565,18 @@ a:focus-visible {
    All of it is disabled under prefers-reduced-motion. */
 .item-preview img,
 .preview-grid img,
-.series-photo img,
-.series-photo video {
+.album-photo img,
+.album-photo video {
   transition: transform 0.7s cubic-bezier(0.2, 0.6, 0.2, 1);
 }
 a.item-preview:hover img,
 a.item-preview:focus-visible img,
 .preview-grid a:hover img,
 .preview-grid a:focus-visible img,
-.series-photo:hover img,
-.series-photo:focus-visible img,
-.series-photo:hover video,
-.series-photo:focus-visible video {
+.album-photo:hover img,
+.album-photo:focus-visible img,
+.album-photo:hover video,
+.album-photo:focus-visible video {
   transform: scale(1.03);
 }
 .global-header a,

@@ -1,17 +1,8 @@
-{{/* A listing card. Takes a page, or a dict with "page" and "preview"
-     (false: title, date, description and tags only, as for writings). */}}
 {{- $page := . -}}
-{{- $preview := true -}}
-{{- if reflect.IsMap . -}}{{- $page = .page -}}{{- $preview = .preview -}}{{- end -}}
-{{- $isSeries := eq $page.Kind "section" -}}
-{{- $isWriting := or (eq $page.Section "writings") (not $preview) -}}
-{{- if eq $page.Section "playlists" -}}{{- $isWriting = not (partial "media/sorted-media.html" $page) -}}{{- end -}}
-{{- $useMosaic := and $isSeries (not $page.Params.thumbnail) -}}
+{{- $isAlbum := eq $page.Kind "section" -}}
+{{- $media := partial "media/sorted-media.html" $page -}}
 <article class="item-card">
-  {{- if $isWriting }}
-  {{/* Writings, playlists without a cover and text-only cards: title, date
-       and description only. */}}
-  {{- else if $useMosaic }}{{/* Mosaic of the first nine images in gallery order.
+  {{- if and $isAlbum (not $page.Params.thumbnail) }}{{/* Mosaic of the first nine images in gallery order.
          Each cell links to the fullscreen overlay of that image. */}}
     {{- $images := slice }}
     {{- range partial "media/media-view.html" $page }}{{ if not .isVideo }}{{ $images = $images | append . }}{{ end }}{{ end }}
@@ -22,12 +13,12 @@
         {{- end }}
       </div>
     </div>
-  {{- else }}
+  {{- else if or $media $page.Params.thumbnail }}
     <a class="item-preview" href="{{ $page.RelPermalink }}" aria-label="Open {{ $page.Title }}">
-      {{- if $isSeries -}}
+      {{- if $isAlbum -}}
         {{- with $page.Params.thumbnail -}}{{- with $page.Resources.GetMatch . -}}{{ partial "media/img.html" (dict "image" . "page" $page "sizes" "(max-width: 48rem) 100vw, 40rem" "focus" $page.Params.thumbnail_focus) }}{{- end -}}{{- end -}}
       {{- else -}}
-        {{- with index (partial "media/sorted-media.html" $page) 0 -}}
+        {{- with index $media 0 -}}
           {{- if eq .Params.kind "video" -}}
             {{- $video := . -}}
             {{- $poster := $page.Resources.GetMatch $video.Params.poster -}}
@@ -41,7 +32,7 @@
   {{- end }}
   <div class="item-copy">
     <h2><a href="{{ $page.RelPermalink }}">{{ $page.Title }}</a></h2>
-    <time datetime="{{ $page.Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ $page.Date.Format "2006-01-02" }}</time>
+    <time datetime="{{ $page.Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ $page.Date.Format "2006-01-02" }}</time>{{ with $page.Params.piece_type }}<span class="piece-type">{{ . }}</span>{{ end }}
     {{ with $page.Description }}<p>{{ . | markdownify }}</p>{{ end }}
     {{ partial "listing/tags.html" $page }}
   </div>

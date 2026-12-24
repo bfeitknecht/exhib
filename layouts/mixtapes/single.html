@@ -1,21 +1,16 @@
-{{/* A playlist: optional cover, the track list from the manifest, then the
-     share block. The polyphony link carries the whole playlist in its
+{{/* A mixtape: optional cover, the track list from the manifest, then the
+     share block. The polyphony link carries the whole mixtape in its
      fragment, so it never expires. The listener picks a service there,
-     signs in and imports the playlist. */}}
+     signs in and imports the mixtape. */}}
 {{ define "main" }}
 {{ $media := partial "media/media-view.html" . }}
-<main class="playlist-page" id="playlist-main">
+<main class="mixtape-page" id="mixtape-main">
   {{ with $media }}{{ with index . 0 }}
-  <div class="playlist-cover" style="--image-ratio: {{ .ratio }};">
+  <div class="mixtape-cover" style="--image-ratio: {{ .ratio }};">
     {{ partial "media/img.html" (dict "image" .item "page" $ "alt" $.Title "sizes" "(max-width: 48rem) 100vw, 32rem" "eager" true) }}
   </div>
   {{ end }}{{ end }}
-  <header class="page-intro">
-    <h1>{{ .Title }}</h1>
-    <time datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "2006-01-02" }}</time>
-    {{ with .Description }}<p>{{ . | markdownify }}</p>{{ end }}
-    {{ partial "listing/tags.html" . }}
-  </header>
+  {{ partial "listing/intro.html" . }}
   <ol class="track-list">
     {{- range .Params.tracks }}
     <li>
@@ -27,9 +22,9 @@
   </ol>
   {{ with .Params.share }}
   {{ $share := . }}
-  <footer class="playlist-share">
-    {{ with $.Resources.GetMatch "qr.svg" }}<img class="playlist-qr" src="{{ .RelPermalink }}" alt="QR code of the polyphony link" width="160" height="160">{{ end }}
-    <nav class="playlist-links" aria-label="Listen">
+  <footer class="mixtape-share">
+    {{ with $.Resources.GetMatch "qr.svg" }}<img class="mixtape-qr" src="{{ .RelPermalink }}" alt="QR code of the polyphony link" width="160" height="160">{{ end }}
+    <nav class="mixtape-links" aria-label="Listen">
       <a href="{{ $share }}" rel="noopener">polyphony</a>
       {{- range slice (slice "spotify" "Spotify") (slice "tidal" "TIDAL") (slice "youtube" "YouTube Music") }}
       <a href="{{ replace $share "/#" (printf "/?to=%s#" (index . 0)) }}" rel="noopener">{{ index . 1 }}</a>

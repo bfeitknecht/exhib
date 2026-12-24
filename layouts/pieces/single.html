@@ -1,12 +1,7 @@
 {{ define "main" }}
 {{ $media := partial "media/media-view.html" . }}
 <main class="piece-page" id="piece-main">
-  <header class="page-intro">
-    <h1>{{ .Title }}</h1>
-    <time datetime="{{ .Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Date.Format "2006-01-02" }}</time>
-    {{ with .Description }}<p>{{ . | markdownify }}</p>{{ end }}
-    {{ partial "listing/tags.html" . }}
-  </header>
+  {{ partial "listing/intro.html" . }}
   {{ if $media }}
     {{ $first := index $media 0 }}
     <div class="piece-flow" style="--image-ratio: {{ $first.ratio }};">
@@ -26,8 +21,10 @@
         </div>
       </div>
     </section>
-  {{ else }}
-    <p class="empty-state">This piece has no media yet.</p>
   {{ end }}
+  {{ range sort (where .Resources "Params.kind" "audio") "Params.position" }}
+    <audio controls preload="metadata" src="{{ .RelPermalink }}" aria-label="{{ .Title }}"></audio>
+  {{ end }}
+  {{ with .Content }}<div class="piece-body">{{ . }}</div>{{ end }}
 </main>
 {{ end }}

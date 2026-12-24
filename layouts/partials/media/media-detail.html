@@ -3,7 +3,7 @@
        item   - the media resource (image or video)
        poster - the poster resource for videos, or false for images.
      Videos do not autoplay. The reader starts playback with the controls.
-     The series overlays and the standalone piece viewer use this. */}}
+     The album overlays and the standalone piece viewer use this. */}}
 {{- $item := .item -}}
 {{- if eq $item.Params.kind "video" -}}
   <div class="viewer-image">

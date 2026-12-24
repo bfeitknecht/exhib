@@ -1,7 +1,7 @@
-"""``exhib playlist LINK FOLDER``: write the manifest of a playlist.
+"""``exhib mixtape LINK FOLDER``: write the manifest of a mixtape.
 
 LINK is a polyphony share link (https://polyphony.0xbf.ch/#v1.…). Its
-fragment holds the playlist: name, source link and tracks. Make it in
+fragment holds the mixtape: name, source link and tracks. Make it in
 polyphony: sign in, pick the playlist, share. This command reads the link
 only. It makes no network request.
 
@@ -20,13 +20,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .rules import SLUG, toml_string
+from .rules import SLUG, current_kind, toml_string
 
-USAGE = "usage: exhib playlist <polyphony-share-link> <folder>"
+USAGE = "usage: exhib mixtape <polyphony-share-link> <folder>"
 
 
 def decode(link: str) -> dict:
-    """The playlist in a polyphony share link. Inverse of bundle.share_link."""
+    """The mixtape in a polyphony share link. Inverse of bundle.share_link."""
     fragment = urlsplit(link).fragment
     if not fragment.startswith("v1."):
         raise ValueError("not a polyphony share link (no #v1. fragment)")
@@ -54,10 +54,10 @@ def https_url(value: object) -> bool:
 def checked_tracks(data: dict) -> list[dict]:
     source = data.get("source")
     if source is not None and not https_url(source):
-        raise ValueError("source must be the https link of the playlist")
+        raise ValueError("source must be the https link of the mixtape")
     tracks = data.get("tracks")
     if not isinstance(tracks, list) or not tracks:
-        raise ValueError("a playlist needs tracks with title and artist")
+        raise ValueError("a mixtape needs tracks with title and artist")
     clean = []
     for number, track in enumerate(tracks, 1):
         if not isinstance(track, dict):
@@ -91,8 +91,8 @@ def track_lines(data: dict) -> list[str]:
 def render(data: dict, old: dict) -> str:
     date = old.get("date") or datetime.now(UTC).replace(microsecond=0)
     lines = [
-        'kind = "playlist"',
-        f"title = {toml_string(old.get('title') or data.get('name') or 'Playlist')}",
+        'kind = "mixtape"',
+        f"title = {toml_string(old.get('title') or data.get('name') or 'Mixtape')}",
         f"date = {date.isoformat()}",
     ]
     if old.get("description"):
@@ -113,8 +113,8 @@ def main(args: list[str]) -> int:
         return 2
     path = folder / "manifest.toml"
     old = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    if old and old.get("kind") != "playlist":
-        print(f"{path} is not a playlist manifest.", file=sys.stderr)
+    if old and current_kind(old.get("kind")) != "mixtape":
+        print(f"{path} is not a mixtape manifest.", file=sys.stderr)
         return 1
     try:
         data = decode(link)

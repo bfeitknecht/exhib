@@ -1,0 +1,3 @@
+    <div class="timeline">
+      {{ range sort . "Date" "desc" }}{{ partial "listing/item-card.html" . }}{{ end }}
+    </div>
