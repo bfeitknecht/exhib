@@ -4,12 +4,12 @@
 # /data holds the gallery media. This image does not contain media.
 # Python comes from the base image; uv installs the exhib package (src/exhib)
 # into the project venv.
-FROM python:3.15-alpine3.24
-COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /usr/local/bin/uv
+FROM python:3.15-alpine3.25
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 
 # A Hugo bump needs new HUGO_SHA256 values (hugo_X_checksums.txt).
 # renovate: datasource=github-releases depName=gohugoio/hugo extractVersion=^v(?<version>.*)$
-ARG HUGO_VERSION=0.172.3
+ARG HUGO_VERSION=0.173.1
 # A bump also needs new SWS_SHA256 values.
 # renovate: datasource=github-releases depName=static-web-server/static-web-server extractVersion=^v(?<version>.*)$
 ARG SWS_VERSION=2.44.4
@@ -18,8 +18,8 @@ ARG TARGETARCH
 # Hugo extended is glibc-linked. gcompat and libstdc++ let it run on musl.
 RUN apk add --no-cache ca-certificates gcompat libstdc++ ffmpeg libheif-tools libwebp-tools exiftool libqrencode-tools wget tar \
  && case "${TARGETARCH}" in \
-      amd64) HUGO_ARCH=amd64 HUGO_SHA256=b05a8b1bb32e36b4e87e83b9f3ea26ccb1376c52385b9e9b919ddcf4832ad57f SWS_ARCH=x86_64-unknown-linux-musl SWS_SHA256=96b70fbe509f5f1daf02cd641248df8d0b9301d998b4d26a650d799fff1cb740 ;; \
-      arm64) HUGO_ARCH=arm64 HUGO_SHA256=a8b0618de7db91fddc5f865ad85a45e50722452a09b988a6b74c569ac6b5b931 SWS_ARCH=aarch64-unknown-linux-musl SWS_SHA256=9a83cac3e44ca536c33afb60e70d24adfcea409a443a9c984bdb90ae87b87bf6 ;; \
+      amd64) HUGO_ARCH=amd64 HUGO_SHA256=0cc7262712d5e0da6a391c2d50d5aad54c49a7a42cb5e26c34a0ff7621eb3ab7 SWS_ARCH=x86_64-unknown-linux-musl SWS_SHA256=96b70fbe509f5f1daf02cd641248df8d0b9301d998b4d26a650d799fff1cb740 ;; \
+      arm64) HUGO_ARCH=arm64 HUGO_SHA256=30b7e9a83042e2696227d90fffd86068b51eab69f3de10c77eaae4556f554e5b SWS_ARCH=aarch64-unknown-linux-musl SWS_SHA256=9a83cac3e44ca536c33afb60e70d24adfcea409a443a9c984bdb90ae87b87bf6 ;; \
       *) echo "Unsupported TARGETARCH=${TARGETARCH}" >&2; exit 1 ;; \
     esac \
  && wget -q "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_linux-${HUGO_ARCH}.tar.gz" -O /tmp/hugo.tar.gz \

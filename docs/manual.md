@@ -530,7 +530,7 @@ just image                       # the image for this machine (smoke test)
 $env.EXHIB_DATA = (mktemp -d); uv run exhib rebuild   # needs hugo
 ```
 
-The image is `python:3.15-alpine3.24` plus uv, Hugo extended, SWS, FFmpeg, libwebp, libheif and exiftool. `uv sync --frozen` installs the package into `/app/.venv` at build time; `/app/.venv/bin` is on `PATH`, so `kubectl exec deploy/exhib -- exhib rebuild` works.
+The image is `python:3.15-alpine3.25` plus uv, Hugo extended, SWS, FFmpeg, libwebp, libheif and exiftool. `uv sync --frozen` installs the package into `/app/.venv` at build time; `/app/.venv/bin` is on `PATH`, so `kubectl exec deploy/exhib -- exhib rebuild` works.
 
 Release: commit, then push a `v*` tag. CI publishes `ghcr.io/bfeitknecht/exhib:latest` and `:<tag>`. Keel sees the new digest and restarts the pod. On boot the processor rebuilds `/data/public` with the new templates. Content on the PVC is untouched.
 
