@@ -350,7 +350,7 @@ let state = null;
 let selected = null;
 let dirty = false;
 
-// Relative URLs: the same page runs at / (just manifest) and at /upload/ (the cluster).
+// Relative URLs: the same page runs in `just manifest` and in the cluster.
 const media = (name) => `media/${encodeURIComponent(slug)}/${encodeURIComponent(name)}?v=${version}`;
 let web = false; // the cluster editor: drafts, file upload, publish
 let version = 0; // bumps after uploads so the browser refetches media

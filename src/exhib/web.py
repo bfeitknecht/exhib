@@ -16,8 +16,8 @@ on the PVC instead of a folder on the Mac:
   draft, with the error.
 - discard deletes the draft. The published item stays.
 
-Access: Traefik sends /upload here only after authentik forward auth (app
-bound to one user). This server checks X-authentik-username again
+Access: exhib.internal, from the LAN and Tailscale only. Traefik sends a
+request here only after authentik forward auth (app bound to one user). This server checks X-authentik-username again
 (UPLOAD_USER) and the Origin of every write. A network policy lets only
 Traefik reach the port. Stdlib only, plus ffmpeg/exiftool from the image.
 """
@@ -48,9 +48,10 @@ from .rules import SECTIONS, body_file, current_kind
 
 PORT = int(os.environ.get("UPLOAD_PORT", "8081"))
 USER = os.environ.get("UPLOAD_USER", "bf")
-ORIGIN = os.environ.get("UPLOAD_ORIGIN", "https://gallery.0xbf.ch")
+ORIGIN = os.environ.get("UPLOAD_ORIGIN", "https://exhib.internal")
+# The public site: the list shows its small pictures.
+SITE = os.environ.get("UPLOAD_SITE", "https://gallery.0xbf.ch")
 MAX_FILE = int(os.environ.get("UPLOAD_MAX_FILE_BYTES", str(8 * 1024**3)))
-PREFIX = "/upload"
 PREVIEWS = DATA / ".previews"
 CHUNK = 1024 * 1024
 UPLOAD_STALL = 120  # seconds without a byte before an upload is given up
@@ -93,8 +94,8 @@ def visible_dirs(root: Path) -> list[Path]:
 def published_thumb(slug: str, kind: str) -> str | None:
     """Site URL of a small copy of the item's cover (or first image), or None.
 
-    The list shows it. It comes from the public site (same origin), so the
-    list costs no ffmpeg run.
+    The list shows it. It comes from the public site, so the list costs
+    no ffmpeg run.
     """
     bundle = CONTENT / SECTIONS[kind] / slug
     page = bundle / ("_index.md" if kind == "album" else "index.md")
@@ -117,7 +118,7 @@ def published_thumb(slug: str, kind: str) -> str | None:
     stem = Path(src).stem
     small = sorted(bundle.glob(f"{glob.escape(stem)}.*.w480.webp"))
     name = small[0].name if small else src
-    return f"/{SECTIONS[kind]}/{slug}/{quote(name)}"
+    return f"{SITE}/{SECTIONS[kind]}/{slug}/{quote(name)}"
 
 
 def draft_thumb(folder: Path) -> str | None:
@@ -246,18 +247,8 @@ class WebHandler(Handler):
             return False
         return True
 
-    def route(self) -> str | None:
-        path = unquote(urlparse(self.path).path)
-        if path == PREFIX:
-            self.send_response(HTTPStatus.MOVED_PERMANENTLY)
-            self.send_header("Location", PREFIX + "/")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return None
-        if not path.startswith(PREFIX + "/"):
-            self.not_found()
-            return None
-        return path.removeprefix(PREFIX)
+    def route(self) -> str:
+        return unquote(urlparse(self.path).path)
 
     def query(self, key: str) -> str:
         return parse_qs(urlparse(self.path).query).get(key, [""])[0]
@@ -267,8 +258,9 @@ class WebHandler(Handler):
 
     # ── GET ──────────────────────────────────────────────────────────
     def do_GET(self) -> None:
-        if not self.allowed(write=False) or (path := self.route()) is None:
+        if not self.allowed(write=False):
             return
+        path = self.route()
         try:
             if path == "/":
                 self.send(HTTPStatus.OK, PAGE.read_bytes(), "text/html; charset=utf-8")
@@ -411,8 +403,9 @@ class WebHandler(Handler):
 
     # ── POST ─────────────────────────────────────────────────────────
     def do_POST(self) -> None:
-        if not self.allowed(write=True) or (path := self.route()) is None:
+        if not self.allowed(write=True):
             return
+        path = self.route()
         actions = {
             "/api/save": self.save,
             "/api/open": self.open_draft,
@@ -499,8 +492,9 @@ class WebHandler(Handler):
 
     # ── PUT: one file into a draft, streamed ─────────────────────────
     def do_PUT(self) -> None:
-        if not self.allowed(write=True) or (path := self.route()) is None:
+        if not self.allowed(write=True):
             return
+        path = self.route()
         if path != "/api/file":
             self.not_found()
             return

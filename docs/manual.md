@@ -39,14 +39,15 @@ What lives where:
 | Albums, pieces, mixtapes                | PVC `/data/content`       | `just upload` or web editor     |
 | Originals                               | PVC `/data/originals`     | never served                    |
 
-On first boot, the processor copies `content/` to the empty library. It also adds missing section indexes on upgrades. It imports the Placeholders album into the editor once, including on existing volumes. Open `placeholders` under `/upload/` to change its tags, cover, order or captions. The editor keeps the original artwork and video previews. Later starts keep your edits.
+On first boot, the processor copies `content/` to the empty library. It also adds missing section indexes on upgrades. It imports the Placeholders album into the editor once, including on existing volumes. Open `placeholders` at `exhib.internal` to change its tags, cover, order or captions. The editor keeps the original artwork and video previews. Later starts keep your edits.
 
 On upgrade, the processor moves series to albums and playlists to mixtapes. It moves writings to pieces with `piece_type = "writing"`. A duplicate piece slug stops the migration before it moves any writing. Old URLs have no redirects.
 
-## 1.1 The gallery editor on the web (`gallery.0xbf.ch/upload`)
+## 1.1 The gallery editor on the web (`exhib.internal`)
 
 The same editor as `just manifest` (section 2.1), in the browser, on the
-gallery's own data. Only the authentik user `bf` gets in.
+gallery's own data. It opens only from the LAN or Tailscale, and only for the
+authentik user `bf`.
 
 - **The list** shows every item as a card with a small picture: drafts and
   items being published first (dashed), then the published ones. **find**
@@ -423,7 +424,7 @@ The container runs `exhib serve` (the `exhib` package, Python 3.15). The supervi
 
 - `static-web-server`: serves `/data/public` on `8080`, `/health` for probes, `Cache-Control: no-cache` on all responses.
 - `exhib watch`: the ingest loop.
-- `exhib web`: the gallery editor on `8081` (`/upload`, §1.1).
+- `exhib web`: the gallery editor on `8081` (`exhib.internal`, §1.1).
 
 If one child exits, the supervisor stops the others and exits with its code (a signal N gives `128 + N`). Kubernetes then restarts the pod.
 
@@ -519,7 +520,7 @@ Python is 3.15, managed by uv. One uv project at the repo root: the package `exh
 | `exhib variants` | image        | missing small copies, then rebuild (`just variants`)                                             |
 | `exhib metadata` | image        | published images to the kept metadata (`just metadata`)                                          |
 | `exhib upright`  | image        | published images with a rotation tag turned upright; lists edited ones to check (`just upright`) |
-| `exhib web`      | image        | the gallery editor on the PVC (`/upload`)                                                        |
+| `exhib web`      | image        | the gallery editor on the PVC (`exhib.internal`)                                                 |
 | `exhib edit`     | your machine | the manifest editor on `uploads/` (`just manifest`)                                              |
 
 Modules: `rules` (extensions, kinds, slug rule, default titles: shared by the processor and the editor), `paths`, `media`, `variants`, `bundle`, `watch`, `supervisor`, `web`, and `editor/` (`index.html`, `manifest`, `server`, `local`). `docs/` is not in the image (`.dockerignore`).

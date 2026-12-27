@@ -17,7 +17,7 @@ from .watch import prepare_library
 CHILDREN = [
     [sys.executable, "-m", "exhib", "watch"],
     ["static-web-server"],
-    # The web editor (/upload, behind authentik): drafts and the inbox only.
+    # The web editor (exhib.internal, behind authentik): drafts and the inbox only.
     [sys.executable, "-m", "exhib", "web"],
 ]
 

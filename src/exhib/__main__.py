@@ -8,7 +8,7 @@ In the image (the container runs ``exhib serve``):
 - ``exhib variants``  make the missing small copies of every image, then rebuild.
 - ``exhib metadata``  bring published images to the kept metadata, then rebuild.
 - ``exhib upright``   turn published images with a rotation tag upright, then rebuild.
-- ``exhib web``       the gallery editor on the PVC (``/upload``).
+- ``exhib web``       the gallery editor on the PVC (``exhib.internal``).
 
 On the owner's machine:
 
