@@ -365,7 +365,7 @@ Hugo does not build pages with a date in the future. A future-dated item appears
 Preview templates or a piece locally with repo content:
 
 ```nu
-just serve   # http://localhost:4173
+just serve   # http://127.0.0.1:8080
 ```
 
 ## 7. Change, replace or delete an item

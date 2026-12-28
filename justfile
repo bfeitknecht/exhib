@@ -108,6 +108,6 @@ metadata:
 upright:
     kubectl -n exhib exec deploy/exhib -- exhib upright
 
-# Preview the site locally with the repo content.
-serve:
-    hugo server --bind 0.0.0.0 --port 4173
+# Preview the site with the repository content and live reload on http://127.0.0.1:8080
+serve port="8080":
+    hugo server --bind 127.0.0.1 --port {{ quote(port) }}
