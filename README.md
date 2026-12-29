@@ -41,12 +41,10 @@ just upload path/to/folder     # send it to the cluster
 
 ```sh
 just serve     # preview with the repository content
-just check     # format, lint, Hugo build
+just check     # format, lint, site build
 just image     # build the image locally
-just release   # tag the version from pyproject.toml
+just release   # tag the version in pyproject.toml, CI publishes the image
 ```
-
-You need Hugo Extended, `uv` and `just`.
 
 ## Layout
 

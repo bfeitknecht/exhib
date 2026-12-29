@@ -242,7 +242,7 @@ def piece_body(package: Path) -> str:
 
 
 POLYPHONY = "https://polyphony.0xbf.ch/"
-# Keys of a track in a polyphony share link (polyphony README).
+# Keys of a track in a polyphony share link (polyphony docs/share-links.md).
 SHARE_KEYS = ("title", "artist", "album", "isrc")
 QR = "qr.svg"
 

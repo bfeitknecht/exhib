@@ -14,16 +14,7 @@
         "aarch64-linux"
         "x86_64-linux"
       ];
-      forAllSystems =
-        f:
-        nixpkgs.lib.genAttrs systems (
-          system:
-          f (
-            import nixpkgs {
-              inherit system;
-            }
-          )
-        );
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       # One formatter per file type (treefmt.toml). `nix fmt`, `just fmt`, CI
       # and Zed's format on save all run this, so the output is the same.
       treefmt =

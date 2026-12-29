@@ -65,15 +65,24 @@ logs:
 rebuild:
     kubectl -n exhib exec deploy/exhib -- exhib rebuild
 
-# Format every file (treefmt.toml). `just fmt --check` only reports (CI uses it).
+# Format every file (treefmt.toml). `just fmt --check` only reports.
 fmt *flags:
     treefmt {{ if flags == "--check" { "--ci" } else { flags } }}
 
-# Everything CI runs: format check (treefmt), lint, Hugo build.
-check:
-    just fmt --check
+# Lint (ruff)
+lint:
     ruff check src
-    hugo --quiet --destination "$(mktemp -d)"
+
+# Build the site in a temporary directory
+test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "${tmp}"' EXIT
+    hugo --quiet --destination "${tmp}"
+
+# Everything CI runs: format check, lint, site build
+check: (fmt "--check") lint test
 
 # Build the image for the local architecture (smoke test before a release).
 image:
