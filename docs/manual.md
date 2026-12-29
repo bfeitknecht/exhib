@@ -6,9 +6,9 @@ Commands are nushell. The `just` recipes set `KUBECONFIG` to `../infra/kubeconfi
 Short form:
 
 ```nu
-just manifest uploads/2026-11   # edit manifest.toml in the browser
-just upload uploads/2026-11     # send it to the gallery
-just logs                       # watch it publish
+just new uploads/2026-11       # edit manifest.toml in the browser
+just publish uploads/2026-11   # send it to the gallery
+just admin logs                # watch it publish
 ```
 
 ## 1. The library
@@ -36,7 +36,7 @@ What lives where:
 | Thing                                   | Lives in                  | Goes live by                    |
 | --------------------------------------- | ------------------------- | ------------------------------- |
 | Templates, CSS, JS, processor, sws.toml | this repo, baked in image | `v*` tag, CI push, Keel restart |
-| Albums, pieces, mixtapes                | PVC `/data/content`       | `just upload` or web editor     |
+| Albums, pieces, mixtapes                | PVC `/data/content`       | `just publish` or web editor    |
 | Originals                               | PVC `/data/originals`     | never served                    |
 
 On first boot, the processor copies `content/` to the empty library. It also adds missing section indexes on upgrades. It imports the Placeholders album into the editor once, including on existing volumes. Open `placeholders` at `exhib.internal` to change its tags, cover, order or captions. The editor keeps the original artwork and video previews. Later starts keep your edits.
@@ -45,7 +45,7 @@ On upgrade, the processor moves series to albums and playlists to mixtapes. It m
 
 ## 1.1 The gallery editor on the web (`exhib.internal`)
 
-The same editor as `just manifest` (section 2.1), in the browser, on the
+The same editor as `just new` (section 2.1), in the browser, on the
 gallery's own data. It opens only from the LAN or Tailscale, and only for the
 authentik user `bf`.
 
@@ -86,12 +86,12 @@ Every item is one folder. The folder name is the URL slug. Use lowercase letters
 
 Do not convert media. The processor does that.
 
-### 2.1 Manifest editor (`just manifest`)
+### 2.1 Manifest editor (`just new`)
 
 You do not need to write `manifest.toml` by hand. Put the source files in a slug folder under `uploads/`, then run the editor.
 
 ```
-just manifest [folder] [--port N] [--no-browser]
+just new [folder] [-- [--port N] [--no-browser]]
 ```
 
 | Argument       | Meaning                                                                         |
@@ -101,9 +101,9 @@ just manifest [folder] [--port N] [--no-browser]
 | `--no-browser` | do not open the browser. Open the printed URL yourself.                         |
 
 ```nu
-just manifest                        # folder list of uploads/
-just manifest uploads/bw             # opens bw directly
-just manifest uploads --port 4321    # fixed URL: http://127.0.0.1:4321/
+just new                        # folder list of uploads/
+just new uploads/bw             # opens bw directly
+just new uploads -- --port 4321 # fixed URL: http://127.0.0.1:4321/
 ```
 
 One server serves all of `uploads/`:
@@ -111,7 +111,7 @@ One server serves all of `uploads/`:
 - **Path bar** (top left, `uploads/<slug>`): type or pick another folder and press Enter. The browser back button works. With unsaved changes it asks first.
 - Only direct child folders of `uploads/` open. No other path is reachable (no `..`, no `/`, no hidden folders).
 - A folder name that is not a lowercase slug opens with a warning. Rename it before upload.
-- Starting on a slug folder (`just manifest uploads/bw`) uses its parent as the root.
+- Starting on a slug folder (`just new uploads/bw`) uses its parent as the root.
 
 It runs on your machine only and never talks to the cluster. It needs [uv](https://docs.astral.sh/uv/). It writes only `manifest.toml`, plus `body.md` for a piece. It never changes media files. Stop it with Ctrl-C.
 
@@ -133,9 +133,9 @@ On the page:
 Full flow for one album:
 
 ```nu
-just manifest              # open bw from the list; set fields, cover, crop; ⌘S
-just upload uploads/bw
-just logs                  # wait for "Published album bw"
+just new                   # open bw from the list; set fields, cover, crop; ⌘S
+just publish uploads/bw
+just admin logs            # wait for "Published album bw"
 ```
 
 ### 2.2 Manifest keys
@@ -275,11 +275,11 @@ A mixtape page shows an optional cover, the track list and a share block: a QR c
 Share the mixtape in polyphony and copy the link. Then write the manifest:
 
 ```nu
-just mixtape "https://polyphony.0xbf.ch/#v1.…" uploads/night-drive
-just upload uploads/night-drive
+just new uploads/night-drive --mixtape "https://polyphony.0xbf.ch/#v1.…"
+just publish uploads/night-drive
 ```
 
-`just mixtape` decodes the link (no network) and writes `manifest.toml`: the title, the current date, the source link and one `[[tracks]]` table per track. Edit the title, date, description and tags in the file. Run `just mixtape` again on the same folder to update the tracks; it keeps the title, date, description and tags.
+`just new --mixtape` decodes the link (no network) and writes `manifest.toml`: the title, the current date, the source link and one `[[tracks]]` table per track. Edit the title, date, description and tags in the file. Run `just new --mixtape` again on the same folder to update the tracks; it keeps the title, date, description and tags.
 
 ```
 night-drive/
@@ -321,8 +321,8 @@ exiftool -GPS:all= -overwrite_original path/to/2026-11/*  # drop GPS
 Upload and watch:
 
 ```nu
-just upload path/to/2026-11
-just logs
+just publish path/to/2026-11
+just admin logs
 ```
 
 Success prints `Published album 2026-11` (or `piece`, `mixtape`). The page is live at `https://gallery.0xbf.ch/albums/2026-11/`. No commit, tag or image build is needed.
@@ -334,8 +334,8 @@ Video conversion is slow (lossless VP9 on the Pi). A minute of video can take ma
 Keep upload folders in `uploads/` at the repo root. Git and Docker ignore it. Do **not** put upload folders in `content/`: that only seeds an empty PVC, and it puts the files into git and the image.
 
 ```nu
-just manifest uploads/bw
-just upload uploads/bw
+just new uploads/bw
+just publish uploads/bw
 ```
 
 The pod has 2 GiB. Measured with a 2 GiB cap:
@@ -360,7 +360,7 @@ Avoid `?`, `*`, `[` and `]` in file names. Hugo reads a resource `src` as a glob
 
 The grid, the homepage cards and the piece stage show resized lossy WebP previews (1200 px wide; 2400 px for the piece stage) that Hugo makes at build time. The fullscreen view shows the lossless original and loads it only when opened. Previews are cached in `/data/.hugo-resources`, so a rebuild or pod restart reuses them. The first build after a new image makes all missing previews once.
 
-Hugo does not build pages with a date in the future. A future-dated item appears only at the first rebuild after that date. Rebuilds happen on upload, `just rebuild` or pod restart.
+Hugo does not build pages with a date in the future. A future-dated item appears only at the first rebuild after that date. Rebuilds happen on upload, `just admin rebuild` or pod restart.
 
 Preview templates or a piece locally with repo content:
 
@@ -377,20 +377,20 @@ A slug can be uploaded once. A second upload with the same slug fails with `an i
 
 ```nu
 kubectl -n exhib exec deploy/exhib -- rm -rf /data/content/albums/2026-11 /data/originals/album/2026-11
-just rebuild
+just admin rebuild
 ```
 
 Section and original folders: `albums` / `album`, `pieces` / `piece`, `mixtapes` / `mixtape`.
 
 A bundle with no upload original (seeded from the repo or added by hand) is replaced by an upload with the same slug.
 
-The small image copies (`<stem>.<hash>.w480.webp` and so on) are made when an upload is processed. An item that has none (uploaded before they existed, or added by hand) is served with Hugo resizes, which is slow to build and large for big sources. Run `just variants` to create the missing copies for every image and rebuild. It handles one image at a time and is safe to re-run.
+The small image copies (`<stem>.<hash>.w480.webp` and so on) are made when an upload is processed. An item that has none (uploaded before they existed, or added by hand) is served with Hugo resizes, which is slow to build and large for big sources. Run `just admin variants` to create the missing copies for every image and rebuild. It handles one image at a time and is safe to re-run.
 
-Items published before 2026-11-25 still carry all source metadata (Apple MakerNote and so on) and no place name. Run `just metadata` once: it reduces every published image to the kept set, takes the colour profile from the original, adds the place, renames the small copies to the new hash (no re-encode) and rebuilds. Safe to re-run.
+Items published before 2026-11-25 still carry all source metadata (Apple MakerNote and so on) and no place name. Run `just admin metadata` once: it reduces every published image to the kept set, takes the colour profile from the original, adds the place, renames the small copies to the new hash (no re-encode) and rebuilds. Safe to re-run.
 
-For a text-only fix (title, description, tags), you can also edit the front matter of `/data/content/<section>/<slug>/_index.md` (or `index.md`) in place, then `just rebuild`. Keep the `[[resources]]` blocks. They are generated.
+For a text-only fix (title, description, tags), you can also edit the front matter of `/data/content/<section>/<slug>/_index.md` (or `index.md`) in place, then `just admin rebuild`. Keep the `[[resources]]` blocks. They are generated.
 
-A pod restart also rebuilds (the processor builds on boot), but the `Recreate` strategy gives a short outage. Prefer `just rebuild`.
+A pod restart also rebuilds (the processor builds on boot), but the `Recreate` strategy gives a short outage. Prefer `just admin rebuild`.
 
 ## 8. When an upload fails
 
@@ -404,7 +404,7 @@ To retry: fix the cause in your local folder, delete the failed copy, upload aga
 
 ```nu
 kubectl -n exhib exec deploy/exhib -- rm -rf /data/incoming/.failed-2026-11
-just upload path/to/2026-11
+just publish path/to/2026-11
 ```
 
 Common reasons:
@@ -418,7 +418,7 @@ Common reasons:
 
 ## 9. How the pipeline works
 
-There is no uploader sidecar. It was a busybox container that slept. Its only job was to be an `exec` target with a writable `/data`. It did no conversion. Conversion, Hugo and front matter are in the processor. The pod is now one container, and `just upload` execs into it.
+There is no uploader sidecar. It was a busybox container that slept. Its only job was to be an `exec` target with a writable `/data`. It did no conversion. Conversion, Hugo and front matter are in the processor. The pod is now one container, and `just publish` execs into it.
 
 The container runs `exhib serve` (the `exhib` package, Python 3.15). The supervisor (`src/exhib/supervisor.py`) creates the `/data` directories, then starts three children:
 
@@ -430,7 +430,7 @@ If one child exits, the supervisor stops the others and exits with its code (a s
 
 Upload path, step by step:
 
-1. **Transfer** (`just upload`, on your machine). Checks slug and `manifest.toml`. Refuses if `/data/incoming/<slug>` is already queued. Streams the folder as tar (no macOS xattrs, no `.DS_Store`) through `kubectl exec` into `/data/incoming/.upload-<slug>-<epoch>`. Then `mv` to `/data/incoming/<slug>`. The hidden name hides the partial copy from the processor. The `mv` is atomic, so the processor sees only complete folders.
+1. **Transfer** (`just publish`, on your machine). Checks slug and `manifest.toml`. Refuses if `/data/incoming/<slug>` is already queued. Streams the folder as tar (no macOS xattrs, no `.DS_Store`) through `kubectl exec` into `/data/incoming/.upload-<slug>-<epoch>`. Then `mv` to `/data/incoming/<slug>`. The hidden name hides the partial copy from the processor. The `mv` is atomic, so the processor sees only complete folders.
 2. **Detect** (`exhib/watch.py`). Every 3 s, takes non-hidden folders in `/data/incoming`, sorted, one at a time.
 3. **Validate** (`exhib/bundle.py: read_manifest`, `publish_bundle`). Slug format, `kind`, `title`, TOML datetime `date`, no existing `/data/originals/<kind>/<slug>`.
 4. **Write the bundle** in `/data/content/<section>/<slug>/`:
@@ -450,7 +450,7 @@ Upload path, step by step:
 
 Any error in steps 3 to 8 removes the bundle and pending original and parks the upload as `.failed-<slug>` (§8).
 
-`just rebuild` runs steps 7 and 8 only (`exhib rebuild`).
+`just admin rebuild` runs steps 7 and 8 only (`exhib rebuild`).
 
 Generated front matter for an album with one image and one video. With `sort = "date"` the block also has `sort = "date"`; a video with a capture date gets `date = "…"` in its params:
 
@@ -512,28 +512,28 @@ A new stanza.
 
 Python is 3.15, managed by uv. One uv project at the repo root: the package `exhib` in `src/exhib/`, no third-party dependencies, one command `exhib`:
 
-| Command          | Runs where   | Does                                                                                             |
-| ---------------- | ------------ | ------------------------------------------------------------------------------------------------ |
-| `exhib serve`    | image        | the supervisor (image `ENTRYPOINT`)                                                              |
-| `exhib watch`    | image        | the ingest loop                                                                                  |
-| `exhib rebuild`  | image        | rebuild the site once (`just rebuild`)                                                           |
-| `exhib variants` | image        | missing small copies, then rebuild (`just variants`)                                             |
-| `exhib metadata` | image        | published images to the kept metadata (`just metadata`)                                          |
-| `exhib upright`  | image        | published images with a rotation tag turned upright; lists edited ones to check (`just upright`) |
-| `exhib web`      | image        | the gallery editor on the PVC (`exhib.internal`)                                                 |
-| `exhib edit`     | your machine | the manifest editor on `uploads/` (`just manifest`)                                              |
+| Command          | Runs where   | Does                                                                                                   |
+| ---------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| `exhib serve`    | image        | the supervisor (image `ENTRYPOINT`)                                                                    |
+| `exhib watch`    | image        | the ingest loop                                                                                        |
+| `exhib rebuild`  | image        | rebuild the site once (`just admin rebuild`)                                                           |
+| `exhib variants` | image        | missing small copies, then rebuild (`just admin variants`)                                             |
+| `exhib metadata` | image        | published images to the kept metadata (`just admin metadata`)                                          |
+| `exhib upright`  | image        | published images with a rotation tag turned upright; lists edited ones to check (`just admin upright`) |
+| `exhib web`      | image        | the gallery editor on the PVC (`exhib.internal`)                                                       |
+| `exhib edit`     | your machine | the manifest editor on `uploads/` (`just new`)                                                         |
 
 Modules: `rules` (extensions, kinds, slug rule, default titles: shared by the processor and the editor), `paths`, `media`, `variants`, `bundle`, `watch`, `supervisor`, `web`, and `editor/` (`index.html`, `manifest`, `server`, `local`). `docs/` is not in the image (`.dockerignore`).
 
 ```nu
 just check                       # ruff format check, ruff lint, Hugo build
-just image                       # the image for this machine (smoke test)
+just build --image               # the image for this machine (smoke test)
 $env.EXHIB_DATA = (mktemp -d); uv run exhib rebuild   # needs hugo
 ```
 
 The image is `python:3.15-alpine3.25` plus uv, Hugo extended, SWS, FFmpeg, libwebp, libheif and exiftool. `uv sync --frozen` installs the package into `/app/.venv` at build time; `/app/.venv/bin` is on `PATH`, so `kubectl exec deploy/exhib -- exhib rebuild` works.
 
-Release: commit, then push a `v*` tag. CI publishes `ghcr.io/bfeitknecht/exhib:latest` and `:<tag>`. Keel sees the new digest and restarts the pod. On boot the processor rebuilds `/data/public` with the new templates. Content on the PVC is untouched.
+Release: commit and push, then `just release --patch` (or `--minor`, `--major`). It tags the next version. CI publishes `ghcr.io/bfeitknecht/exhib:latest` and `:<tag>`. Keel sees the new digest and restarts the pod. On boot the processor rebuilds `/data/public` with the new templates. Content on the PVC is untouched.
 
 Infra contract (`bfeitknecht/infra`, `kubernetes/applications/exhib/`): one container, image `ENTRYPOINT` (no `command`), port `8080`, probes on `/health`, `/data` read-write. Keep these stable, or change infra in step.
 

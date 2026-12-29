@@ -1,10 +1,10 @@
+# Every push and every deleted branch or tag: copy the repository to the knot
+# (infra .github/workflows/mirror-knot.yaml; secret KNOT_DEPLOY_KEY).
 name: Mirror
 
-# every push and branch or tag deletion: copy the repository to the knot
-# (infra .github/workflows/mirror-knot.yaml; secret KNOT_SSH_KEY)
 on: [push, delete]
 
 jobs:
   mirror:
-    uses: bfeitknecht/infra/.github/workflows/mirror-knot.yaml@74da7d46de2e11b8ac6179bc9821deded5778513
+    uses: bfeitknecht/infra/.github/workflows/mirror-knot.yaml@16c7f22198bc29260f5335113e404d33bc5522f5 # main
     secrets: inherit

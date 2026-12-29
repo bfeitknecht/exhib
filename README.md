@@ -6,7 +6,7 @@ script for the viewer.
 
 ```mermaid
 flowchart LR
-  up[just upload or web editor] --> inbox[(incoming)]
+  up[just publish or web editor] --> inbox[(incoming)]
   inbox --> proc[processor: convert, read metadata]
   proc --> orig[(originals, private)]
   proc --> bundle[(Hugo page bundles)]
@@ -29,8 +29,8 @@ date = 2026-11-07T18:30:00Z
 Pieces accept a free-text `piece_type`, such as `"poem"` or `"graphic design"`.
 
 ```sh
-just manifest path/to/folder   # edit the manifest in a browser
-just upload path/to/folder     # send it to the cluster
+just new path/to/folder       # write the manifest in a browser
+just publish path/to/folder   # send it to the cluster
 ```
 
 > [!WARNING]
@@ -40,10 +40,10 @@ just upload path/to/folder     # send it to the cluster
 ## Develop
 
 ```sh
-just serve     # preview with the repository content
-just check     # format, lint, site build
-just image     # build the image locally
-just release   # tag the version in pyproject.toml, CI publishes the image
+just serve             # the repository content with live reload
+just check             # everything CI runs: format, lint, site build
+just build --image     # build the image for this machine
+just release --patch   # tag the next version (or --minor, --major), CI publishes the image
 ```
 
 ## Layout
@@ -66,3 +66,7 @@ sws.toml     web server configuration
 
 Place names: [GeoNames](https://www.geonames.org), CC BY 4.0. To refresh them,
 see `src/exhib/places.py`.
+
+## License
+
+[MIT](LICENSE) for the code. The photos, pieces and other media are not covered: all rights reserved.

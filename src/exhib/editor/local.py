@@ -1,4 +1,4 @@
-"""``exhib edit [folder] [--port N] [--no-browser]`` (``just manifest``).
+"""``exhib edit [folder] [--port N] [--no-browser]`` (``just new``).
 
 folder is the uploads root, or one slug folder in it. The editor can
 switch between all slug folders of the root.

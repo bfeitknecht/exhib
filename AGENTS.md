@@ -1,11 +1,11 @@
 # exhib
 
-GitHub is `origin`. Push there. The knot is a mirror. Release only on request.
+GitHub is `origin`. Push there. The knot is a mirror. Run `just release` only on request.
 
 ## Boundaries
 
 - The image holds code and templates. Content lives on the server volume. Never commit media from `uploads/`.
-- `manifest`, `upload`, `logs`, `rebuild`, `variants`, `metadata` and `upright` use the live gallery or its data. Run them only on request.
+- `just publish` and `just admin` use the live gallery. `just new` writes in `uploads/`. Run them only on request.
 - Originals stay private. Keep the metadata rules in [docs/design.md](docs/design.md).
 - The pages work without JavaScript. Only the viewer has a keyboard script.
 

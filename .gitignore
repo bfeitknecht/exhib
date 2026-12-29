@@ -1,13 +1,16 @@
-/public/
+# Common
+.DS_Store
+.direnv/
 .private/
-/resources/_gen/
+result
+result-*
+
+# This project
+/public/
+/resources/
+/uploads/
 .hugo_build.lock
 hugo_stats.json
-__pycache__/
-*.pyc
-.DS_Store
-.venv/
-/uploads/
 .ruff_cache/
-.direnv/
-resources/
+.venv/
+__pycache__/

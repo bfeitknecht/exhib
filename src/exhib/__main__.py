@@ -13,9 +13,9 @@ In the image (the container runs ``exhib serve``):
 On the owner's machine:
 
 - ``exhib edit [folder] [--port N] [--no-browser]``  the manifest editor on
-  ``uploads/`` (``just manifest``).
+  ``uploads/`` (``just new``).
 - ``exhib mixtape <link> <folder>``  write the manifest of a mixtape from a polyphony share link
-  (``just mixtape``).
+  (``just new --mixtape``).
 """
 
 from __future__ import annotations

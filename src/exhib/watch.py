@@ -1,7 +1,7 @@
 """The processor loop: watch the inbox and publish uploads.
 
 ``exhib watch`` runs it forever. ``exhib rebuild`` and ``exhib variants``
-are the one-shot jobs (``just rebuild``, ``just variants``).
+are the one-shot jobs (``just admin rebuild``, ``just admin variants``).
 """
 
 from __future__ import annotations

@@ -8,7 +8,7 @@ One package, one command (``exhib``, see ``__main__``):
   upload folders from the inbox, converts the media, writes Hugo page
   bundles and rebuilds the public site with an atomic swap.
 - ``editor``: the manifest editor page and its rules. ``editor.local``
-  serves it on the owner's machine (``just manifest``); ``web`` serves it
+  serves it on the owner's machine (``just new``); ``web`` serves it
   in the cluster on the PVC (``exhib.internal``).
 - ``rules``: the names and rules that the processor and the editor share.
 - ``paths``: locations and tuning from the environment.

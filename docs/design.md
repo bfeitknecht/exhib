@@ -164,7 +164,7 @@ Hugo writes static output to `public/`. The home page links to Apex (`https://0x
 
 ## Self-hosting: SWS + media processor on Talos
 
-The public site is served by **Static Web Server (SWS)**. The exhib pod is a **single container** from `ghcr.io/bfeitknecht/exhib:latest` — the same image serves HTTP and ingests uploads, like the other tier-2 apps. `exhib serve` (Python 3.15, the uv package `src/exhib/`) starts `static-web-server` (SWS) and `exhib watch` side by side and supervises them: if one exits, the others are stopped and the container exits with the same code, so Kubernetes restarts the pod instead of leaving a half-dead gallery. A third child, the gallery editor (`exhib web` on 8081, `exhib.internal` behind authentik), is the `just manifest` editor on the PVC: drafts in `/data/drafts`, publish replaces an item, dropped files go to `/data/trash` ([docs/manual.md](manual.md) §1.1). `just upload` still works through `kubectl exec`.
+The public site is served by **Static Web Server (SWS)**. The exhib pod is a **single container** from `ghcr.io/bfeitknecht/exhib:latest` — the same image serves HTTP and ingests uploads, like the other tier-2 apps. `exhib serve` (Python 3.15, the uv package `src/exhib/`) starts `static-web-server` (SWS) and `exhib watch` side by side and supervises them: if one exits, the others are stopped and the container exits with the same code, so Kubernetes restarts the pod instead of leaving a half-dead gallery. A third child, the gallery editor (`exhib web` on 8081, `exhib.internal` behind authentik), is the `just new` editor on the PVC: drafts in `/data/drafts`, publish replaces an item, dropped files go to `/data/trash` ([docs/manual.md](manual.md) §1.1). `just publish` still works through `kubectl exec`.
 
 - **SWS** serves `/data/public`. Its configuration (`sws.toml`, in this repo) is baked into the image at `/etc/sws/sws.toml`; the infra repo carries no `sws.toml`, no ConfigMap and no volume. All responses are `no-cache`; clients revalidate with Last-Modified and unchanged files are answered 304. No served file has a content hash in its name, so no `immutable` rule is used — that would pin stale bytes in returning browsers. SWS provides `/health` for the probes.
 - **Processor** watches `/data/incoming`. It converts media, writes Hugo page bundles into `/data/content`, keeps uploaded originals privately in `/data/originals` and rebuilds the public output. It shares the container with SWS, so an image rebuild is required when the site, the processor, the SWS base version, `sws.toml` or dependencies change. New gallery items do not need an image rebuild or push. All Python is one package (`src/exhib/`, command `exhib`): `rules` (shared by processor and editor), `paths` (environment-derived locations), `media` (FFmpeg, cwebp and exiftool conversion), `variants`, `bundle` (manifest validation, page bundles, atomic site rebuild), `watch` (the poll loop), `supervisor`, `web` and `editor/` ([docs/manual.md](manual.md) §10).
@@ -175,7 +175,7 @@ The manifests live in `bfeitknecht/infra` under `kubernetes/applications/exhib/`
 
 ### Upload an album, piece or mixtape
 
-The full guide is [docs/manual.md](manual.md). Make a folder whose name is a lowercase slug. Put the source media files in it (or one `.md` body for a piece). Run `just manifest path/to/folder` for a local browser editor that writes `manifest.toml` (`exhib edit`, from the same package). The smallest working manifest:
+The full guide is [docs/manual.md](manual.md). Make a folder whose name is a lowercase slug. Put the source media files in it (or one `.md` body for a piece). Run `just new path/to/folder` for a local browser editor that writes `manifest.toml` (`exhib edit`, from the same package). The smallest working manifest:
 
 ```toml
 kind = "album" # or "piece" or "mixtape"
@@ -188,7 +188,7 @@ The folder name becomes the URL slug. Every supported media file in the folder i
 With [`just`](https://just.systems) installed and `kubectl` configured for the Talos cluster, run:
 
 ```sh
-just upload path/to/my-new-album
+just publish path/to/my-new-album
 ```
 
 The `upload` recipe in the `justfile` streams the complete folder to a temporary directory on the PVC. It then moves the folder into the processor inbox. The processor detects the new folder, converts the media, generates the Hugo bundle and rebuilds the gallery. If a build or a conversion fails, the processor logs the error and keeps the upload under a hidden `.failed-*` name in the inbox for inspection. Originals are kept under `/data/originals/` after processing.

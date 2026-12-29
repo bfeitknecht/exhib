@@ -1,4 +1,4 @@
-"""The gallery editor on the web (``exhib web``): the `just manifest` editor, in the cluster.
+"""The gallery editor on the web (``exhib web``): the `just new` editor, in the cluster.
 
 Same page and manifest code as the local tool (exhib.editor). Here it works
 on the PVC instead of a folder on the Mac:
