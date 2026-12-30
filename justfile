@@ -7,21 +7,14 @@ export KUBECONFIG := justfile_directory() / ".." / "infra" / "kubeconfig"
 default:
     @just --list
 
-# Serve the site with the repository content and live reload on http://127.0.0.1:8080
+# Run the gallery with a sample album on http://127.0.0.1:8080
 [arg("port", long)]
-serve port="8080":
-    hugo server --bind 127.0.0.1 --port {{ quote(port) }}
+serve port="8080": build
+    docker run --rm -p 127.0.0.1:{{ quote(port) }}:8080 exhib:dev
 
-# Build the site in public/. --image: build the container image.
-[arg("image", long, value="yes")]
-build image="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [[ -z "{{ image }}" ]]; then
-        hugo --quiet
-        exit
-    fi
-    docker buildx build --load -t exhib:dev .
+# Build the container image
+build:
+    docker build -t exhib:dev .
 
 # Create or edit a gallery folder: opens the manifest editor. --mixtape LINK: write it from a polyphony link. Editor flags: --port N, --no-browser after --
 [arg("mixtape", long)]
@@ -29,35 +22,30 @@ new folder="uploads" mixtape="" *flags:
     #!/usr/bin/env bash
     set -euo pipefail
     cd "{{ invocation_directory() }}"
+    export MUSEUM_SETTINGS="{{ justfile_directory() }}/museum.toml"
+    # The same version as the image.
+    version="$(sed -n 's|^FROM ghcr.io/bfeitknecht/museum:||p' "{{ justfile_directory() }}/Dockerfile")"
+    museum=(uvx --quiet --from "git+https://github.com/bfeitknecht/museum@${version}" museum)
     if [[ -n {{ quote(mixtape) }} ]]; then
-        exec uv run --quiet --project "{{ justfile_directory() }}" exhib mixtape {{ quote(mixtape) }} "{{ folder }}"
+        exec "${museum[@]}" mixtape {{ quote(mixtape) }} "{{ folder }}"
     fi
     FOLDER="{{ folder }}"
     # Run from anywhere: fall back to uploads/ next to this justfile.
     [[ -d "$FOLDER" ]] || FOLDER="{{ justfile_directory() }}/{{ folder }}"
     [[ -d "$FOLDER" ]] || { echo "Not a folder: {{ folder }}" >&2; exit 2; }
-    exec uv run --quiet --project "{{ justfile_directory() }}" \
-      exhib edit "$(cd "$FOLDER" && pwd)" {{ flags }}
+    exec "${museum[@]}" edit "$(cd "$FOLDER" && pwd)" {{ flags }}
 
 # Format every file (treefmt.toml). --check only reports.
 [arg("check", long, value="--ci")]
 fmt check="":
     treefmt {{ check }}
 
-# Build the site in a temporary directory
-test:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tmp="$(mktemp -d)"
-    trap 'rm -rf "${tmp}"' EXIT
-    hugo --quiet --destination "${tmp}"
+# Build the image and check the settings in it
+test: build
+    docker run --rm --entrypoint museum exhib:dev config
 
-# Everything CI runs: format, lint, site build
-check: (fmt "--ci") _lint test
-
-# Remove build output
-clean:
-    rm -rf public resources .hugo_build.lock hugo_stats.json
+# Everything CI runs: format, image, settings
+check: (fmt "--ci") test
 
 # Tag the next version and push. CI publishes ghcr.io/bfeitknecht/exhib. --check only validates. Pre-release: --pre rc
 [arg("check", long, value="yes")]
@@ -124,13 +112,9 @@ admin *command:
     set -euo pipefail
     case "${1:-}" in
         logs) exec kubectl -n exhib logs deploy/exhib -f ;;
-        rebuild | variants | metadata | upright) exec kubectl -n exhib exec deploy/exhib -- exhib "$1" ;;
+        rebuild | variants | metadata | upright) exec kubectl -n exhib exec deploy/exhib -- museum "$1" ;;
         *) echo "admin: logs, rebuild, variants, metadata, upright" ;;
     esac
-
-# Lint (ruff)
-_lint:
-    ruff check src
 
 # Print the version after `current`. A level ends a pre-release: 0.3.0-rc.1, minor, gives 0.3.0.
 [positional-arguments]

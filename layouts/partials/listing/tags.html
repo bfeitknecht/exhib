@@ -1,4 +1,0 @@
-{{/* Tag chips. Pass the page as context. Links to the per-tag filter view. */}}
-{{- with .Params.tags }}
-  <div class="tag-list">{{- range . }}<a class="tag" href="{{ "tags/" | relURL }}{{ . | urlize }}/">#{{ . }}</a>{{- end }}</div>
-{{- end }}

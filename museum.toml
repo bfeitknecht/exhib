@@ -1,0 +1,14 @@
+# The settings of gallery.0xbf.ch. All of them: museum.toml in the museum repository.
+name = "exhib"
+address = "https://gallery.0xbf.ch/"
+description = "Albums, pieces and mixtapes."
+footer_name = "0xbf.ch"
+footer_link = "https://0xbf.ch/"
+
+# Show where a photo was taken.
+gps = true
+mixtapes = "https://polyphony.0xbf.ch/"
+
+# exhib.internal is behind authentik (infra, kubernetes/applications/exhib).
+proxy_user = "bf"
+proxy_header = "X-authentik-username"

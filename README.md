@@ -1,72 +1,44 @@
 # exhib
 
-The gallery at [gallery.0xbf.ch](https://gallery.0xbf.ch): albums, pieces,
-mixtapes and tags. Hugo builds static pages. The only JavaScript is a small keyboard
-script for the viewer.
+The gallery at [gallery.0xbf.ch](https://gallery.0xbf.ch): photos, graphic design, writing
+and mixtapes. The software is [museum](https://github.com/bfeitknecht/museum). This repository
+holds the settings and icons of this one gallery, and the commands for its server.
 
-```mermaid
-flowchart LR
-  up[just publish or web editor] --> inbox[(incoming)]
-  inbox --> proc[processor: convert, read metadata]
-  proc --> orig[(originals, private)]
-  proc --> bundle[(Hugo page bundles)]
-  bundle --> hugo[Hugo] --> public[(public)] --> sws[static-web-server]
-```
-
-One container runs the server, the processor and the editor. New content does
-not need a new image.
+| File          | Content                                               |
+| ------------- | ----------------------------------------------------- |
+| `museum.toml` | name, footer, sign-in; GPS and mixtapes are on        |
+| `static/`     | icons                                                 |
+| `Dockerfile`  | the image: a fixed version of museum with these files |
+| `justfile`    | commands for the live gallery                         |
 
 ## Publish
 
-Put the media or Markdown body in a folder with a lowercase slug name. Add `manifest.toml`:
-
-```toml
-kind = "album" # or "piece" or "mixtape"
-title = "Evening walks"
-date = 2026-11-07T18:30:00Z
-```
-
-Pieces accept a free-text `piece_type`, such as `"poem"` or `"graphic design"`.
+Use the editor at `exhib.internal`, or a folder:
 
 ```sh
-just new path/to/folder       # write the manifest in a browser
-just publish path/to/folder   # send it to the cluster
+just new uploads/evening-walks       # edit the manifest in a browser
+just publish uploads/evening-walks   # send it to the cluster
 ```
 
 > [!WARNING]
-> The site publishes the kept metadata, **GPS included**. Remove private fields
-> from the file before the upload: `exiftool -GPS:all= photo.jpg`. Examine XMP too.
+> This gallery publishes the position of each photo. Remove it from the file before the upload
+> if it must stay private: `exiftool -GPS:all= photo.jpg`. Examine XMP too.
+
+[docs/manual.md](docs/manual.md) has the details of this gallery.
+[The museum manual](https://github.com/bfeitknecht/museum/blob/main/docs/manual.md) has the
+manifest keys and formats.
 
 ## Develop
 
 ```sh
-just serve             # the repository content with live reload
-just check             # everything CI runs: format, lint, site build
-just build --image     # build the image for this machine
-just release --patch   # tag the next version (or --minor, --major), CI publishes the image
+just serve    # the image with a sample album, http://127.0.0.1:8080
+just check    # everything CI runs
 ```
 
-## Layout
-
-```text
-content/     sample content and placeholders
-layouts/     Hugo templates
-static/      CSS, fonts, icons, keyboard script
-src/exhib/   processor, editor, supervisor (Python)
-sws.toml     web server configuration
-```
-
-## Documentation
-
-- [docs/manual.md](docs/manual.md): uploads, manifest keys, failures, releases
-- [docs/design.md](docs/design.md): templates, styling, content model, metadata, hosting
-- Deployment: [infra](https://github.com/bfeitknecht/infra), `kubernetes/applications/exhib`
-
-## Credits
-
-Place names: [GeoNames](https://www.geonames.org), CC BY 4.0. To refresh them,
-see `src/exhib/places.py`.
+A change in pages, styles or conversion belongs in museum. To use a new museum version, change it
+in `Dockerfile`, then release. Deployment: [infra](https://github.com/bfeitknecht/infra),
+`kubernetes/applications/exhib`.
 
 ## License
 
-[MIT](LICENSE) for the code. The photos, pieces and other media are not covered: all rights reserved.
+[MIT](LICENSE).

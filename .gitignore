@@ -6,11 +6,4 @@ result
 result-*
 
 # This project
-/public/
-/resources/
 /uploads/
-.hugo_build.lock
-hugo_stats.json
-.ruff_cache/
-.venv/
-__pycache__/
