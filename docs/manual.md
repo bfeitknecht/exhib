@@ -27,11 +27,13 @@ goes to `/data/incoming/.failed-<slug>`.
 Share the mixtape in polyphony and copy the link:
 
 ```nu
-just new uploads/night-drive --mixtape "https://polyphony.0xbf.ch/#v1.…"
+just new uploads/night-drive --mixtape "https://polyphony.0xbf.ch/Abcd1234"
 just publish uploads/night-drive
 ```
 
-Run `just new --mixtape` again on the folder to update the tracks. The title, date, description and tags stay.
+Use your own short link. The command reads the tracks from polyphony. Publishing stores the
+playlist in polyphony and puts its short link in the QR code. Run `just new --mixtape` again
+on the folder to update the tracks. The title, date, description and tags stay.
 
 ## Large images
 
