@@ -12,4 +12,4 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@4b95212cf589c3ccfba01ed0279f0f6b82213543 # main
+    uses: bfeitknecht/infra/.github/workflows/publish-image.yaml@f2fcd889c2640a01ba7f45263418620692978885 # main
